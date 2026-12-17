@@ -24,3 +24,6 @@ testresults-*.xml
 # ---- 非必要残留(不在构建列表, 代码仓库不收录) ----
 VesselExplorer/Assets/_Recovery/
 VesselExplorer/Assets/Scenes/
+VesselExplorer/Assets/_Recovery.meta
+VesselExplorer/Assets/Settings/SampleSceneProfile.asset
+VesselExplorer/Assets/Settings/SampleSceneProfile.asset.meta
