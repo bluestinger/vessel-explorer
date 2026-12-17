@@ -19,9 +19,22 @@ namespace VesselExplorer.Medical
         public Button hidePanelButton;
         public MacroPhageDemo macroPhageDemo;
         public InfoBubble infoBubble;
+        public Button experimentTab;
+        public Button controlsTab;
+        public Button settingsTab;
+        public GameObject experimentPage;
+        public GameObject controlsPage;
+        public GameObject settingsPage;
 
         void Awake()
         {
+            if (experimentTab != null && controlsTab != null && settingsTab != null)
+            {
+                experimentTab.onClick.AddListener(() => ShowPage(experimentTab));
+                controlsTab.onClick.AddListener(() => ShowPage(controlsTab));
+                settingsTab.onClick.AddListener(() => ShowPage(settingsTab));
+                ShowPage(experimentTab);
+            }
             if (stateToggle != null)
                 stateToggle.onClick.AddListener(() => environment?.ToggleDiseasedState());
             if (pauseToggle != null)
@@ -32,6 +45,20 @@ namespace VesselExplorer.Medical
                 demoButton.onClick.AddListener(() => macroPhageDemo?.RunDemo());
             if (hidePanelButton != null)
                 hidePanelButton.onClick.AddListener(() => infoBubble?.Hide());
+        }
+
+        void ShowPage(Button active)
+        {
+            SetPage(experimentTab, experimentPage, active == experimentTab);
+            SetPage(controlsTab, controlsPage, active == controlsTab);
+            SetPage(settingsTab, settingsPage, active == settingsTab);
+        }
+
+        static void SetPage(Button tab, GameObject page, bool selected)
+        {
+            // A hidden page must leave both the render list and the XR raycast list.
+            page.SetActive(selected);
+            tab.image.color = selected ? new Color32(15, 116, 117, 255) : new Color32(29, 60, 80, 255);
         }
     }
 }

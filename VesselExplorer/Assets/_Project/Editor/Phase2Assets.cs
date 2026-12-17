@@ -29,9 +29,11 @@ namespace VesselExplorer.EditorTools
         // ---------------------------------------------------------------- meshes
 
         public static Mesh BuildShellMesh(float length, float radius, int radialSegments, int rings,
-            Func<float, float, float> radiusMod, bool inward)
+            Func<float, float, float> radiusMod, bool inward, bool sealEnds = false)
         {
-            var verts = new Vector3[(radialSegments + 1) * (rings + 1)];
+            int sideCount = (radialSegments + 1) * (rings + 1);
+            int capCount = 2 * radialSegments + 1;
+            var verts = new Vector3[sideCount + (sealEnds ? capCount * 2 : 0)];
             var uvs = new Vector2[verts.Length];
             var vi = 0;
             for (int ring = 0; ring <= rings; ring++)
@@ -40,7 +42,8 @@ namespace VesselExplorer.EditorTools
                 float z = t * length;
                 for (int s = 0; s <= radialSegments; s++)
                 {
-                    float a = s / (float)radialSegments * Mathf.PI * 2f;
+                    // Coincident positions on the UV wrap, including the two end rings.
+                    float a = s == radialSegments ? 0f : s / (float)radialSegments * Mathf.PI * 2f;
                     float r = radiusMod(t, a) * radius;
                     verts[vi] = new Vector3(Mathf.Cos(a) * r, Mathf.Sin(a) * r, z);
                     uvs[vi] = new Vector2(s / (float)radialSegments, t);
@@ -59,6 +62,40 @@ namespace VesselExplorer.EditorTools
                     if (!inward) tris.AddRange(new[] { a, b, c, a, c, d });
                     else tris.AddRange(new[] { a, c, b, a, d, c });
                 }
+
+            if (sealEnds)
+            {
+                AddCap(0, 1f, inward);
+                AddCap(rings * (radialSegments + 1), -1f, !inward);
+            }
+
+            void AddCap(int rim, float direction, bool reverse)
+            {
+                // Copy the actual tapered/irregular rim. Separate UVs avoid a pinched
+                // texture at the centre and keep the cap normals off the side wall.
+                int edge = vi, fold = vi + radialSegments, centre = fold + radialSegments;
+                float z = verts[rim].z;
+                for (int s = 0; s < radialSegments; ++s)
+                {
+                    var v = verts[rim + s];
+                    verts[edge + s] = v;
+                    verts[fold + s] = new Vector3(v.x * 0.72f, v.y * 0.72f, z + direction * radius * 0.05f);
+                    int t = (s + 1) % radialSegments;
+                    Face(edge + s, edge + t, fold + s);
+                    Face(edge + t, fold + t, fold + s);
+                    Face(fold + s, fold + t, centre);
+                }
+                verts[centre] = new Vector3(0f, 0f, z);
+                for (; vi <= centre; ++vi)
+                    uvs[vi] = new Vector2(0.5f + verts[vi].x / (6f * radius), 0.5f + verts[vi].y / (9f * radius));
+
+                void Face(int a, int b, int c)
+                {
+                    tris.Add(a);
+                    tris.Add(reverse ? c : b);
+                    tris.Add(reverse ? b : c);
+                }
+            }
 
             var mesh = new Mesh { vertices = verts, triangles = tris.ToArray(), uv = uvs };
             mesh.RecalculateNormals();
@@ -208,7 +245,7 @@ namespace VesselExplorer.EditorTools
             SaveMesh($"{k_ModelsRoot}/Vessel/vessel_wall.mesh", BuildShellMesh(
                 VesselLength, VesselRadius, 32, 72, VesselRadiusMod, false));
             SaveMesh($"{k_ModelsRoot}/Vessel/vessel_wall_inner.mesh", BuildShellMesh(
-                VesselLength, VesselRadius - 0.12f, 32, 72, VesselRadiusMod, true));
+                VesselLength, VesselRadius - 0.12f, 32, 72, VesselRadiusMod, true, sealEnds: true));
 
             SaveMesh($"{k_ModelsRoot}/Cells/rbc_disc.mesh", BuildBiconcaveDisc());
             SaveMesh($"{k_ModelsRoot}/Molecules/ldl_particle.mesh", BuildLumpySphere(10, 14, 0.5f, 0.08f, 3.1f));
@@ -268,13 +305,14 @@ namespace VesselExplorer.EditorTools
             var vessel = CreateMaterial("VesselWall", "#7A2E2E", 0.45f);
             vessel.SetInt("_Cull", (int)CullMode.Off); // visible from inside & outside
 
-            var endo = CreateMaterial("Endothelium", "#F2C9B0", 0.3f);
+            const string liningTint = "#B43C4B";
+            var endo = CreateMaterial("Endothelium", liningTint, 0.3f);
             // Phase 4: WSS heat map reads vertex colors through the custom shader.
             var wssShader = Shader.Find("Custom/VesselWss");
             if (wssShader != null)
             {
                 endo.shader = wssShader;
-                endo.SetColor("_BaseColor", ParseHex("#F2C9B0"));
+                endo.SetColor("_BaseColor", ParseHex(liningTint));
             }
             var cellTex = AssetDatabase.LoadAssetAtPath<Texture2D>($"{k_TexturesRoot}/endothelium_cells.png");
             if (cellTex != null)

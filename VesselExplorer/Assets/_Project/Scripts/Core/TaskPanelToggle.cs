@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Controls;
 using UnityEngine.InputSystem.XR;
+using VesselExplorer.Medical;
 
 namespace VesselExplorer.Core
 {
@@ -49,7 +50,7 @@ namespace VesselExplorer.Core
 
             var controls = new List<ButtonControl>();
             foreach (var name in k_MenuButtons)
-                if (device[name] is ButtonControl button)
+                if (device.TryGetChildControl<ButtonControl>(name) is ButtonControl button)
                     controls.Add(button);
             _cachedButtons[device] = controls;
             return controls;
@@ -58,7 +59,11 @@ namespace VesselExplorer.Core
         void Toggle()
         {
             if (panel == null) return;
-            panel.SetActive(!panel.activeSelf);
+            // Recall a panel left behind by a grab or teleport at the new eye height.
+            bool show = !panel.activeSelf;
+            if (show && panel.TryGetComponent<FaceCamera>(out var face))
+                face.followPosition = true;
+            panel.SetActive(show);
         }
     }
 }

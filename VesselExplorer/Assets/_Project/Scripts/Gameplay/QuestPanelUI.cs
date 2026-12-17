@@ -8,6 +8,7 @@ namespace VesselExplorer.Gameplay
     {
         public TextMeshProUGUI[] rows;
         public TextMeshProUGUI scoreLine;
+        [System.NonSerialized] public RectTransform progressBar;
         public GameObject root;
         [HideInInspector] public bool userHidden;
 
@@ -15,6 +16,9 @@ namespace VesselExplorer.Gameplay
         {
             if (root != null) root.SetActive(show && !userHidden);
             if (quests == null) return;
+            if (progressBar != null && quests.Quests.Count > 0)
+                progressBar.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,
+                    560f * Mathf.Clamp01((float)quests.CompletedCount / quests.Quests.Count));
             for (int i = 0; i < rows.Length; i++)
             {
                 if (rows[i] == null) continue;
@@ -22,9 +26,9 @@ namespace VesselExplorer.Gameplay
                 var q = quests.Quests[i];
                 var done = i < quests.CompletedCount;
                 var current = i == quests.CurrentIndex;
-                rows[i].text = $"{(done ? "✔" : current ? "▶" : "□")} {q.title}";
-                rows[i].color = done ? new Color(0.5f, 0.9f, 0.5f)
-                    : current ? new Color(1f, 0.85f, 0.4f) : new Color(0.75f, 0.78f, 0.82f);
+                rows[i].text = $"{(done ? "完成" : current ? "当前" : (i+1).ToString("00"))}   {q.title}";
+                rows[i].color = done ? new Color32(98,232,208,255)
+                    : current ? new Color32(255,207,112,255) : new Color32(185,207,220,255);
             }
             if (scoreLine != null)
                 scoreLine.text = quests.AllDone

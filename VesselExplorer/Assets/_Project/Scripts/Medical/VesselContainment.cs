@@ -3,23 +3,46 @@ using UnityEngine.InputSystem;
 
 namespace VesselExplorer.Medical
 {
-    /// <summary>
-    /// 把相机约束在血管隧道内部, 并提供视角复位。
-    /// v2 修复: 上一版按 XR Origin 的 (x,y) 径向钳制 — 但 Origin 本来就站在管底
-    /// (距管轴 2.0m), 会被每帧强制"抬"到 1.4m, 与重力打架导致相机飘出后回不来。
-    /// 现改为按**相机实际位置**钳制(径向 + 高度), Origin 只做补偿位移。
-    /// </summary>
+    /// <summary>Keep the tracked head and the locomotion rig inside the +Z vessel.</summary>
+    [DefaultExecutionOrder(100)]
     public class VesselContainment : MonoBehaviour
     {
         public Transform xrOrigin;
-        public Camera xrCamera;              // XR Origin 的中心相机
-        public float maxCameraRadius = 2.5f; // 管内半径约 2.58m(外壳 2.7 - 0.12), 留余量
-        public float maxCameraHeight = 2.3f; // 管顶约 2.58m, 留余量
+        public Camera xrCamera;
+        public float maxCameraRadius = 2.5f;
+        public float maxCameraHeight = 2.3f;
         public float zMin = 1.0f;
         public float zMax = 59.0f;
 
         Vector3 _spawnPos;
         Quaternion _spawnRot;
+        Transform _lining;
+        BoxCollider _floor;
+        float _length;
+
+        void Awake()
+        {
+            _floor = transform.Find("TubeFloor")?.GetComponent<BoxCollider>();
+            _lining = transform.Find("Endothelium");
+            var mesh = _lining?.GetComponent<MeshFilter>()?.sharedMesh;
+            if (mesh == null) return;
+
+            // The visible caps scale with the lumen. Solid stops stay on the
+            // unscaled root so they also cover the walkway at minimum lumen.
+            var bounds = mesh.bounds;
+            _length = bounds.size.z;
+            const float thickness = 0.5f;
+            var size = new Vector3(bounds.size.x * 1.5f, bounds.size.y * 1.5f, thickness);
+            void AddStop(string label, float z)
+            {
+                var stop = new GameObject(label);
+                stop.transform.SetParent(transform, false);
+                stop.transform.localPosition = new Vector3(0f, 0f, z);
+                stop.AddComponent<BoxCollider>().size = size;
+            }
+            AddStop("InletStop", bounds.min.z - thickness * 0.5f);
+            AddStop("OutletStop", bounds.max.z + thickness * 0.5f);
+        }
 
         void Start()
         {
@@ -38,33 +61,45 @@ namespace VesselExplorer.Medical
             if (kb != null && kb.rKey.wasPressedThisFrame) ResetView();
         }
 
-        void LateUpdate()
+        // Intersect the permissible translations of the rig and the tracked head.
+        // If a simulator offset exceeds the entire span, keep the camera inside.
+        public static float AxialCorrection(float originZ, float headZ, float min, float max)
         {
-            if (xrOrigin == null || xrCamera == null) return;
-
-            // 以相机实际位置为准: 径向 (x,y) 与高度都留在管内, 超出部分由 Origin 反向补偿。
-            var c = xrCamera.transform.position;
-            var radial = new Vector2(c.x, c.y);
-            var len = radial.magnitude;
-            if (len > maxCameraRadius)
-            {
-                var shift = radial * ((len - maxCameraRadius) / len);
-                var p = xrOrigin.position;
-                p.x -= shift.x;
-                p.y -= shift.y;
-                xrOrigin.position = p;
-                c.x -= shift.x;
-                c.y -= shift.y;
-            }
-            if (c.y > maxCameraHeight)
-                xrOrigin.position -= new Vector3(0f, c.y - maxCameraHeight, 0f);
-
-            var p2 = xrOrigin.position;
-            p2.z = Mathf.Clamp(p2.z, zMin, zMax);
-            xrOrigin.position = p2;
+            float lower = min - Mathf.Min(originZ, headZ);
+            float upper = max - Mathf.Max(originZ, headZ);
+            return lower <= upper ? Mathf.Clamp(0f, lower, upper)
+                                  : Mathf.Clamp(headZ, min, max) - headZ;
         }
 
-        /// <summary>复位: 按 R(编辑器测试用), Origin 与相机回到出生位姿。</summary>
+        void LateUpdate()
+        {
+            if (xrOrigin == null) return;
+            var origin = xrOrigin.position;
+            var head = xrCamera != null ? xrCamera.transform.position : origin;
+            float dz = AxialCorrection(origin.z, head.z, zMin, zMax);
+            var target = origin + new Vector3(0f, 0f, dz);
+
+            if (xrCamera != null)
+            {
+                // Leave clearance for the taper, ridges and the camera near plane.
+                float radius = maxCameraRadius;
+                if (_lining != null && _length > 0f)
+                {
+                    float t = Mathf.Clamp01((head.z + dz) / _length);
+                    float scale = Mathf.Min(_lining.localScale.x, _lining.localScale.y);
+                    radius = Mathf.Min(radius, Mathf.Lerp(2.50f, 2.20f, t) * scale - 0.10f);
+                }
+                var xy = Vector2.ClampMagnitude(new Vector2(head.x, head.y), Mathf.Max(0f, radius));
+                target.x += xy.x - head.x;
+                target.y += Mathf.Min(xy.y, maxCameraHeight) - head.y;
+            }
+
+            // Recover a missed physics step without disturbing normal floor contact.
+            if (_floor != null && target.y < _floor.bounds.min.y)
+                target.y = _floor.bounds.max.y;
+            if (target != origin) xrOrigin.position = target;
+        }
+
         public void ResetView()
         {
             if (xrOrigin == null) return;

@@ -14,12 +14,30 @@ namespace VesselExplorer.Medical
     {
         public FaceCamera face;
 
-        void OnEnable()
+        XRGrabInteractable _grab;
+
+        public static void Configure(XRGrabInteractable grab)
         {
-            GetComponent<XRGrabInteractable>().selectEntered.AddListener(_ =>
-            {
-                if (face != null) face.followPosition = false;
-            });
+            // XRGrabInteractable requires a Rigidbody even for instantaneous grabs.
+            var body = grab.GetComponent<Rigidbody>();
+            body.useGravity = false;
+            body.isKinematic = true;
+            grab.throwOnDetach = false;
+            grab.forceGravityOnDetach = false;
+        }
+
+        void Awake()
+        {
+            _grab = GetComponent<XRGrabInteractable>();
+            Configure(_grab);
+        }
+
+        void OnEnable() => _grab.selectEntered.AddListener(DetachFromView);
+        void OnDisable() => _grab.selectEntered.RemoveListener(DetachFromView);
+
+        void DetachFromView(SelectEnterEventArgs args)
+        {
+            if (face != null) face.followPosition = false;
         }
     }
 }

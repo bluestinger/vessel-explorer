@@ -1,131 +1,73 @@
 # 血管探险 · Vessel Explorer
 
-> PICO VR 心血管病理机制沉浸式医学教育游戏 —— 缩小进入血管微观世界，亲手操作因果模型，理解动脉粥样硬化的形成机制。
+PICO Space Program 2026 参赛项目 · Unity 6000.3.30f1 · PICO VR · 中文教学演示
 
-**PICO Space Program 2026 参赛作品** · Unity 6000.3.30f1 LTS · URP · OpenXR · PICO Unity Integration SDK · XR Interaction Toolkit 3
+进入血管后，先把「血管截面」从 1.0 倍调到 0.6 倍，观察内壁颜色。再把管径复原，单独推高「运动刺激」，比较心率和流速读数。两次操作都能改变热力图，但触发变化的参数不同。这是《血管探险》想让学习者亲手验证的一件事。
 
----
+[工程与构建指南](VesselExplorer/README.md) · [任务流程](VesselExplorer/Documentation/任务与操作流程.md) · [PICO 模拟器操作](VesselExplorer/Documentation/PICO模拟器操作.md) · [手柄键位](VesselExplorer/Documentation/手柄操作键位.md) · [真机验收](VesselExplorer/Documentation/部署与真机验收清单.md) · [素材登记](VesselExplorer/Documentation/AssetCredits.md)
 
-## 这是什么
+## 从哪里开始
 
-不背知识点，而是**进入病理环境**：以医学探索者身份进入血管内部，在 AI 导师（TTS 配音）引导下完成 5 个探索任务（找斑块 → 抓 LDL → 发现 PCSK9 机制 → 观察吞噬演示 → 运动生理实验），通过 3 道知识挑战，最终生成学习报告与 **3D 知识图谱**。
+1. 用 Unity Hub 打开仓库里的 **`VesselExplorer/`**。首次打开前，按[工程说明](VesselExplorer/README.md)检查 PICO SDK 本地路径。项目包含三个已生成的场景，可以直接运行。
+2. 打开 `Assets/_Project/Scenes/Bootstrap.unity` 并按 Play。按任意键进入 MedicalLab，指向「进入血管世界」入口，按握把键。只检查血管场景时可直接打开 `VesselMicroWorld.unity`。
+3. 在头显中用**扳机**操作面板，用**握把**选择场景中的实体。编辑器使用 XR Interaction Simulator，切至手柄模式后对应 `T` 和 `G`。先点击 Game 视图获取输入焦点。
 
-核心演示场景为 **Vessel Micro World（血管微观世界）**；体验链为 入口屏 → 医学实验室 → 血管世界，三场景均由构建器程序化生成。
+**已在 PICO 模拟器安装 APK？** 选择右手柄，开启手柄按键模式。瞄准蓝方块，等它变青后按住字母 `O` 或 `U` 试抓。进入血管请瞄准右侧红色圆环并按 `O`。详见[方块抓取与按键排查](VesselExplorer/Documentation/PICO模拟器操作.md)。
 
-## 核心亮点
+![PICO 模拟器中的 MedicalLab，左侧为指引面板，蓝色方块后方是进入血管的红色入口](VesselExplorer/Documentation/medical-lab.png)
 
-### 1. 可操作的因果模拟（不是播放动画）
-- **血流剪切应力热力图**：泊肃叶教学近似（τ ∝ V/[R·(1−0.6·狭窄)]），运行时逐顶点着色、斑块高斯衰减，随滑杆实时变化
-- **三因子血流合成**：状态 JSON × 滑杆 × 运动增益共同驱动红细胞粒子与斑块紊流
-- **神经—心血管模型**：运动刺激 → 交感/副交感 → 心率 → 血流，纯函数可解释，参数外置 JSON
+## 微观世界的两个面板
 
-### 2. 真实蛋白结构进 VR
-PCSK9 采用 RCSB PDB 晶体结构 **2P4E**（public domain），4403 原子 → 14 万三角形网格，CPK 化学配色。
+![任务进度在左上，微观世界在右上，生理实验页显示三条滑杆和当前读数](VesselExplorer/Documentation/panels.svg)
 
-### 3. 数据驱动的教学闭环
-任务链状态机 → 知识挑战 → 学习报告 → 3D 知识图谱（内环 8 实体 / 外环 8 概念 / 14 条因果边，掌握节点点亮脉冲）。任务、挑战、导师台词、生理模型参数、正常/病变状态**全部为 JSON 数据**——换一份数据即扩展一种疾病。
+*布局示意图。初始状态下，两个面板随视野宽度调整大小。抓住顶部小球可移动面板，松手后留在放置位置。*
 
-### 4. 空间交互与体验层
-射线 + 传送 + 抓取缩放；六块空间面板可抓取拖动；A/X·B/Y·摇杆快捷开关面板；手柄震动反馈；环境音 + 合成音效 + 导师语音；URP 后期处理（Bloom / ACES / 轻晕影）；音量/退出设置与进度存档。
+左上角的**任务进度**标出当前目标和已完成项。右上角的**血管微观世界**有三页，顶部始终保留「返回实验室」。
 
----
+| 页面 | 可以做什么 |
+| --- | --- |
+| 生理实验（默认） | 调节血流速度、血管截面和运动刺激。每行右侧显示当前值，下方显示心率、自主神经和合成流速 |
+| 场景控制 | 切换正常与病变状态、暂停或恢复血流、反转流向、运行吞噬演示、关闭知识面板 |
+| 设置 | 调节全局音量、查看面板快捷键、退出应用。音量自动保存 |
 
-## Vessel Micro World 代码导览（必要代码地图）
+| 操作 | PICO 真机手柄 | Unity 编辑器 |
+| --- | --- | --- |
+| 点击按钮、调节滑杆 | 扳机点击，或按住扳机水平拖动 | `T`，按住可拖动 |
+| 选择实体、抓取、使用传送踏板 | 握把键 | `G` |
+| 显示或隐藏右上角微观世界面板 | A 或 X | `M` |
+| 显示或隐藏左上角任务进度 | B 或 Y | `N` |
+| 知识面板开关 | 按下摇杆 | `B` |
+| 在 MedicalLab 开关操作指引 | 菜单键或主键 | `M` |
 
-> 本仓库只收录构建相关的源码与数据；核心演示为 `Assets/_Project/Scenes/VesselMicroWorld.unity`，场景与全部资产由编辑器构建器**程序化生成、幂等可重建**——手工场景编辑不存在，一切皆代码。
+## 五个任务怎么完成
 
-### ① 世界与状态（场景骨架）
-| 脚本 / 资产 | 职责 |
-|---|---|
-| `Editor/VesselMicroWorldBuilder.cs` | **核心构建器**：生成整个血管世界（血管壁/内皮/血流/斑块/分子/面板/任务系统），全部接线 |
-| `Editor/Phase2Assets.cs` | 程序化网格（双壳血管/双凹红细胞/噪声斑块）、材质、WSS Shader、后处理 Profile、音频目录 |
-| `Medical/VesselEnvironment.cs` + `MedicalDataManifest.cs` | 世界运行时入口：JSON 数据库加载、正常/病变状态、关系高亮 |
-| `Simulation/VesselStateController.cs` + `Data/Simulation/{normal,diseased}_state.json` | 状态切换唯一入口（斑块显隐/流速/密度） |
+| 次序 | 动作 | 完成信号 |
+| --- | --- | --- |
+| 1 | 「场景控制」中点「正常 / 病变」，找内壁凸起的斑块 | 选中斑块 |
+| 2 | 找黄色 LDL 样本，用握把键拿起观察 | 选中 LDL 样本 |
+| 3 | 找多色 PCSK9 模型，抓住后可用摇杆缩放 | 选中 PCSK9 |
+| 4 | 在「场景控制」运行 LDL 吞噬演示 | 泡沫细胞出现时，演示自动发出选中事件 |
+| 5 | 切回「生理实验」，将运动刺激从低于 50% 调至 50% 或更高 | 任务完成并进入知识挑战 |
 
-### ② 血流与生理模拟（技术差异化所在）
-| 脚本 | 职责 |
-|---|---|
-| `Simulation/BloodFlowController.cs` | 三因子合成速度驱动红细胞/LDL 双粒子系统 + 紊流发射器 |
-| `Simulation/ShearStressModel.cs` · `ShearStressVisualizer.cs` | 泊肃叶教学近似 → 运行时克隆内皮网格逐顶点热力图（自写 `Custom/VesselWss` Shader） |
-| `Simulation/NeuroCardioModel.cs` + `Medical/PhysioExperimentController.cs` | 运动→自主神经→心率→血流可解释模型；三滑杆实验台接线 |
-| `Medical/HeartbeatVisual.cs` | 心率驱动的视觉脉冲 |
+任务按顺序推进。提前试过运动滑杆也没关系，到第五项后将它拉回 50% 以下再推高即可。完成三道挑战后可查看学习报告和三维知识图谱。「重新探索」会清除学习进度并保留音量。
 
-### ③ 医学对象与交互
-| 脚本 | 职责 |
-|---|---|
-| `Medical/MedicalObject.cs` | 可选中医学实体（EventBus 发布选中信号）|
-| `Medical/InfoBubble.cs` | 知识面板：描述/关联概念/审核徽章（LDL≠LDL-C 等边界在数据层区分） |
-| `Medical/GrabScaler.cs` · `MacroPhageDemo.cs` | 抓取摇杆缩放（PCSK9 真实结构）；LDL→巨噬细胞→泡沫细胞吞噬演示 |
-| `Medical/ScenePortal.cs` · `VesselContainment.cs` | 场景门户；管内逐帧位置钳制（防坠出） |
+## 如何读懂实验
 
-### ④ 教学闭环（任务 → 挑战 → 报告 → 图谱）
-| 脚本 | 职责 |
-|---|---|
-| `Gameplay/QuestManager.cs` + `Data/Quests/quest_chain.json` | 线性任务链状态机（信号驱动：实体选中 / 运动完成） |
-| `Gameplay/ChallengeManager.cs` · `ChallengePanelUI.cs` | 三题知识挑战（含解析文案） |
-| `Gameplay/ScoreManager.cs` · `ReportPanelUI.cs` | 得分/掌握节点统计；学习报告 |
-| `Gameplay/KnowledgeGraphView.cs` | **报告期 3D 知识图谱**：`Data/Medical/relationships.json` 因果边，掌握节点点亮脉冲 |
-| `Gameplay/TutorController.cs` | AI 导师状态机（`tutor_lines.json` + TTS 配音，打断式播报） |
-| `Core/SaveStore.cs` | 进度持久化与恢复 |
+- **先做对照。** 正常状态下保持速度和截面为 1.00 倍，运动刺激为 0%。模型显示 60 bpm、流速 1.00 倍。把运动刺激调到 100% 后，模型显示 160 bpm、流速 1.80 倍。病变状态有独立的速度系数，最终流速会随之变化。
+- **观察颜色。** 静息状态保留深红色内皮。局部应力升高时逐渐出现橙黄和亮红。滑杆变化后，热力图最多每秒重算四次。手柄悬停只增加局部明暗层次。
+- **观察结构。** 两端由内皮网格封闭，挡墙覆盖步道。头显和移动原点都有前后限位。红细胞和 LDL 沿血管移动，斑块和 PCSK9 样本可单独观察。
 
-### ⑤ 空间交互与体验层
-| 脚本 | 职责 |
-|---|---|
-| `Medical/FaceCamera.cs` · `PanelHandle.cs` | 面板朝向（跟随/固定两种 billboard）与抓取拖动 |
-| `Core/SfxPlayer.cs` · `HapticsFeedback.cs` · `AudioCatalog.cs` | EventBus 驱动音效、手柄震动、音频目录 |
-| `Core/SettingsController.cs` · `Gameplay/PanelHotkeys.cs` | 音量/退出设置；手柄面板热键 |
-| `Core/SimulatorDeviceGuard.cs` | 真机构建自动隔离编辑器模拟器 |
+所有读数均来自项目的教学模型。内容仍待医学审核，不能用于诊断、治疗决策或个人生理预测。项目分别描述 LDL 颗粒和 LDL-C 指标、PCSK9 分子和抑制剂，运动实验只改变模拟参数。
 
-### ⑥ 数据与构建管线
-```
-Data/Medical/    entities.json (8实体) · concepts.json (11概念) · relationships.json (14因果边)
-Data/Quests/     quest_chain.json · challenge.json · tutor_lines.json
-Data/Simulation/ normal/diseased_state.json · physio_model.json
-Editor/          Phase2Runner.RunAll —— 一条 batch 命令从零重建全部资产与三场景
-tools/           audio_gen.py (SFX/环境音合成) · tutor_tts.py (导师配音) · pdb_to_obj.py (PDB→OBJ)
-```
+## 项目导览
 
-> 体验链另两个场景（`Bootstrap.unity` 入口屏、`MedicalLab.unity` 实验室）由 `Editor/SceneBuilder.cs` 同套机制生成，是 APK 构建列表与场景流转（`Core/SceneFlowController.cs`）的组成部分。
+| 想了解的功能 | 从这里读起 |
+| --- | --- |
+| 场景、面板、血管生成 | [场景构建器](VesselExplorer/Assets/_Project/Editor/VesselMicroWorldBuilder.cs) · [网格与材质](VesselExplorer/Assets/_Project/Editor/Phase2Assets.cs) |
+| 生理参数如何驱动图像 | [实验控制器](VesselExplorer/Assets/_Project/Scripts/Medical/PhysioExperimentController.cs) · [模拟代码](VesselExplorer/Assets/_Project/Scripts/Simulation/) · [管壁着色器](VesselExplorer/Assets/_Project/Art/Shaders/VesselWss.shader) |
+| 任务、导师与挑战 | [任务数据](VesselExplorer/Assets/_Project/Data/Quests/) · [流程与计分](VesselExplorer/Assets/_Project/Scripts/Gameplay/) |
+| 资产复核与打包 | [资产检查](tools/verify_vessel.py) · [Android 构建入口](VesselExplorer/Assets/_Project/Editor/Phase6Runner.cs) · [演示视频流程](VesselExplorer/Documentation/演示视频录制流程.md) |
 
----
+导师使用预置台词和合成语音。PCSK9 来自 [RCSB PDB 2P4E](https://www.rcsb.org/structure/2P4E)，当前模型包含 4,398 个原子、140,736 个三角面，按碳、氮、氧、硫分色。血管、细胞与斑块由项目生成。实验室和血管场景均关闭持续环境音，保留导师语音、操作及任务提示音。
 
-## 快速开始
-
-```bash
-# Unity Hub 打开 VesselExplorer/（Unity 6000.3.30f1 LTS + Android Build Support）
-# 编辑器：直接 Play，键鼠模拟器操作（Tab 切手柄模式）
-# 真机 APK：Unity 菜单 Vessel Explorer → Phase 6 · Build Android APK（IL2CPP / ARM64）
-```
-
-- 无头全量重建：`Unity -batchmode -quit -projectPath VesselExplorer -executeMethod VesselExplorer.EditorTools.Phase2Runner.RunAll`
-- 测试：EditMode 29 + PlayMode 3 全部通过（NUnit，含任务链/挑战计分/医学数据断言）
-
-## 医学边界声明
-
-本项目定位为**医学教育与教学模拟**，不构成医疗软件：
-
-- 所有生理模型为教学近似（界面已标注「教学演示参数，非真实生理预测」）
-- 知识条目带 `reviewStatus` 审核徽章（当前均为 draft，待医学专家审核）
-- 严格区分概念：LDL 颗粒 ≠ LDL-C 化验指标；PCSK9 分子 ≠ PCSK9 抑制剂药物
-- 不呈现「运动可直接清除斑块」等错误因果
-
-## 素材来源与许可
-
-| 素材 | 来源 | 许可 |
-|---|---|---|
-| PCSK9 蛋白结构 | [RCSB PDB 2P4E](https://www.rcsb.org/structure/2P4E) | Public Domain |
-| 血管/内皮/红细胞/LDL/斑块/巨噬细胞网格 | 程序化自制（`Editor/Phase2Assets.cs`） | 本仓库 |
-| 音效与环境音 | `tools/audio_gen.py` 合成 | 本仓库 |
-| 导师配音 | edge-tts 合成（zh-CN-XiaoxiaoNeural） | 合成语音 |
-| 中文字体 | 系统字体导入（Arial Unicode） | ⚠️ 商用分发前需替换为 OFL 字体（如 Noto Sans SC） |
-
-完整登记见 `VesselExplorer/Documentation/AssetCredits.md`。
-
-## 已知限制
-
-- 真机验收进行中（编辑器模拟器全流程已实测可走通）
-- 后续路线：LLM 导师接入、多疾病扩展（换 JSON 即扩）、实体教具联动（见 demo.md §十）
-
-## License
-
-MIT — 见 [LICENSE](LICENSE)
+仓库代码采用 [MIT 许可](LICENSE)。外部数据、SDK、字体和配音的来源及分发条件请分别核对[素材登记](VesselExplorer/Documentation/AssetCredits.md)。发布前还应复核中文字体和签名配置。当前版本的头显交互、可读性及帧率仍需按设备实测。

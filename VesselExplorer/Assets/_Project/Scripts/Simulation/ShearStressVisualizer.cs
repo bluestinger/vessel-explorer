@@ -34,11 +34,13 @@ namespace VesselExplorer.Simulation
             _gradient.SetKeys(
                 new[]
                 {
-                    // 基线近中性白: τ 正常时显示内皮本色, 只在应力升高时变黄变红。
-                    new GradientColorKey(new Color(0.93f, 0.93f, 0.90f), 0f),
-                    new GradientColorKey(new Color(1.00f, 0.95f, 0.75f), 0.50f),
-                    new GradientColorKey(new Color(0.95f, 0.60f, 0.20f), 0.78f),
-                    new GradientColorKey(new Color(0.90f, 0.15f, 0.10f), 1f),
+                    // Resting flow gives τ / τMax = 1 / 2.5. White is the identity
+                    // multiplier, matching the unpainted mesh before the first update.
+                    new GradientColorKey(new Color(0.68f, 0.70f, 0.78f), 0f),
+                    new GradientColorKey(Color.white, ShearStressModel.ComputeNormalized(1f, 1f, 0f, 1f, 1f)),
+                    new GradientColorKey(new Color(1.00f, 0.75f, 0.22f), 0.65f),
+                    new GradientColorKey(new Color(1.00f, 0.40f, 0.08f), 0.80f),
+                    new GradientColorKey(new Color(1.00f, 0.07f, 0.04f), 1f),
                 },
                 new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, 1f) });
 

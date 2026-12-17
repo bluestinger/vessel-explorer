@@ -4,9 +4,15 @@ using Unity.XR.CoreUtils;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+using UnityEngine.XR.Interaction.Toolkit.Inputs.Readers;
+using UnityEngine.XR.Interaction.Toolkit.Attachment;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
+using UnityEngine.XR.Interaction.Toolkit.Interactors;
 using UnityEngine.XR.Interaction.Toolkit.Locomotion;
 using UnityEngine.XR.Interaction.Toolkit.Locomotion.Teleportation;
+using UnityEngine.XR.Interaction.Toolkit.UI;
 
 namespace VesselExplorer.Tests
 {
@@ -39,6 +45,390 @@ namespace VesselExplorer.Tests
             Assert.NotNull(Object.FindFirstObjectByType<TeleportationArea>(), "teleportable floor");
             Assert.NotNull(Object.FindFirstObjectByType<XRGrabInteractable>(), "grab interactable");
             Assert.NotNull(GameObject.Find("ArteryEntrance"), "portal into the vessel world");
+            var panel = GameObject.Find("TaskPanel");
+            var body = panel.GetComponent<Rigidbody>();
+            var grab = panel.GetComponent<XRGrabInteractable>();
+            Assert.IsTrue(body.isKinematic && !body.useGravity);
+            Assert.IsFalse(grab.throwOnDetach || grab.forceGravityOnDetach);
+            Assert.IsTrue(grab.useDynamicAttach && !grab.trackRotation && !grab.trackScale);
+            var floor = GameObject.Find("LabFloor").GetComponent<BoxCollider>();
+            Assert.IsTrue(floor.enabled && !floor.isTrigger && floor.bounds.size.y >= 0.5f);
+            Assert.AreEqual(0f, floor.bounds.max.y, 0.001f);
+            var cube = GameObject.Find("InteractableCube").GetComponent<Rigidbody>();
+            Assert.IsFalse(cube.useGravity);
+            Assert.IsTrue(cube.GetComponent<XRGrabInteractable>().forceGravityOnDetach);
+            float y = cube.position.y;
+            yield return new WaitForFixedUpdate();
+            yield return new WaitForFixedUpdate();
+            Assert.AreEqual(y, cube.position.y, 0.001f);
+        }
+
+        [UnityTest]
+        public IEnumerator MedicalLab_LowStartupPoseRecoversAndControlsClearTheFloor()
+        {
+            SceneManager.LoadScene("MedicalLab");
+            yield return null;
+            yield return null;
+            var rig = Object.FindFirstObjectByType<XROrigin>();
+            var tracking = rig.CameraFloorOffsetObject.transform;
+            var root = rig.Origin.transform;
+            var floor = GameObject.Find("LabFloor").GetComponent<BoxCollider>();
+            var guard = System.Array.Find(floor.GetComponents<MonoBehaviour>(),
+                component => component != null && component.GetType().Name == "LabEyeHeight");
+            Assert.NotNull(guard);
+            var panel = GameObject.Find("TaskPanel").GetComponent<RectTransform>();
+            var initialOffset = tracking.localPosition;
+            var initialRoot = root.position;
+            var corners = new Vector3[4];
+            void CheckClearance()
+            {
+                foreach (var rect in new[] { panel, (RectTransform)panel.Find("VolumeSlider"),
+                                              (RectTransform)panel.Find("QuitButton") })
+                {
+                    rect.GetWorldCorners(corners);
+                    foreach (var corner in corners)
+                        Assert.GreaterOrEqual(corner.y - floor.bounds.max.y, 0.119f, rect.name);
+                }
+            }
+            try
+            {
+                // PICO emulator repro: eyes only 10 cm above the floor at scene entry.
+                tracking.localPosition += Vector3.up * (0.10f - rig.CameraInOriginSpaceHeight);
+                yield return null;
+                Assert.AreEqual(1.50f, rig.CameraInOriginSpaceHeight, 0.015f);
+                CheckClearance();
+                yield return new WaitForSecondsRealtime(0.25f);
+                Assert.AreEqual(1.50f, rig.CameraInOriginSpaceHeight, 0.015f);
+
+                // Recalibration must replace the fallback, including at a seated height.
+                tracking.localPosition += Vector3.up * (1.05f - rig.CameraInOriginSpaceHeight);
+                yield return null;
+                Assert.AreEqual(1.05f, rig.CameraInOriginSpaceHeight, 0.015f);
+                root.position -= Vector3.up * 2f;
+                yield return null;
+                Assert.GreaterOrEqual(root.position.y, floor.bounds.max.y - 0.15f);
+                CheckClearance();
+
+                // The panel alone must still clear the floor when no camera correction is active.
+                guard.enabled = false;
+                tracking.localPosition += Vector3.up * (0.10f - rig.CameraInOriginSpaceHeight);
+                yield return null;
+                CheckClearance();
+            }
+            finally
+            {
+                root.position = initialRoot;
+                tracking.localPosition = initialOffset;
+                guard.enabled = true;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator MedicalLab_PanelTracksEyeHeightUntilGrab_ThenStaysPutAndCanBeRecalled()
+        {
+            SceneManager.LoadScene("MedicalLab");
+            yield return null;
+            yield return null; // Let the first tracked pose and FaceCamera.LateUpdate settle.
+            var rig = Object.FindFirstObjectByType<XROrigin>();
+            var eye = rig.Camera.transform;
+            var tracking = rig.CameraFloorOffsetObject.transform;
+            var panel = GameObject.Find("TaskPanel");
+            var grab = panel.GetComponent<XRGrabInteractable>();
+            var toggle = GameObject.Find("TaskPanelToggle");
+            Vector3 initialOffset = tracking.localPosition;
+            var hand = new GameObject("LabTestHand");
+            try
+            {
+                Assert.AreEqual(0.12f, panel.transform.position.y - eye.position.y, 0.005f);
+                float before = panel.transform.position.y;
+                tracking.localPosition += Vector3.up * 0.35f;
+                yield return null;
+                Assert.Greater(panel.transform.position.y, before + 0.25f);
+                Assert.AreEqual(0.12f, panel.transform.position.y - eye.position.y, 0.005f);
+
+                hand.transform.position = panel.transform.Find("GrabHandle").position;
+                var trigger = hand.AddComponent<SphereCollider>();
+                trigger.isTrigger = true;
+                trigger.radius = 0.04f;
+                var grip = hand.AddComponent<XRDirectInteractor>();
+                yield return null;
+                grip.StartManualInteraction((IXRSelectInteractable)grab);
+                Assert.IsTrue(grab.isSelected);
+                float start = panel.transform.position.y;
+                hand.transform.position += Vector3.up * 0.3f;
+                yield return new WaitForSecondsRealtime(0.35f);
+                grip.EndManualInteraction();
+                yield return null;
+                var placed = panel.transform.position;
+                Assert.Greater(placed.y, start + 0.15f);
+                tracking.localPosition = initialOffset;
+                yield return new WaitForSecondsRealtime(0.5f);
+                Assert.Less(Vector3.Distance(placed, panel.transform.position), 0.005f);
+                var body = panel.GetComponent<Rigidbody>();
+                Assert.IsTrue(body.isKinematic && !body.useGravity);
+
+                toggle.SendMessage("Toggle");
+                Assert.IsFalse(panel.activeSelf);
+                toggle.SendMessage("Toggle");
+                yield return null;
+                Assert.IsTrue(panel.activeSelf);
+                Assert.AreEqual(0.12f, panel.transform.position.y - eye.position.y, 0.005f);
+            }
+            finally
+            {
+                tracking.localPosition = initialOffset;
+                Object.Destroy(hand);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator MedicalLab_EmulatorTriggerOnlyGrabsHoveredCube()
+        {
+            SceneManager.LoadScene("MedicalLab");
+            yield return null;
+            var rig = Object.FindFirstObjectByType<XROrigin>();
+            var right = rig.CameraFloorOffsetObject.transform.Find("Right Controller");
+            var type = System.Type.GetType("VesselExplorer.Core.EmulatorControllerView, Assembly-CSharp", true);
+            var preview = (Behaviour)rig.gameObject.AddComponent(type);
+            yield return null;
+            right.gameObject.SetActive(true);
+            var ray = right.GetComponentInChildren<NearFarInteractor>(true);
+            var cube = GameObject.Find("InteractableCube").GetComponent<XRGrabInteractable>();
+            Assert.AreEqual(InteractableFarAttachMode.Far, cube.farAttachMode);
+            Assert.IsTrue(cube.useDynamicAttach);
+            var block = new MaterialPropertyBlock();
+            Color Tint()
+            {
+                cube.GetComponent<Renderer>().GetPropertyBlock(block);
+                return block.GetColor("_BaseColor");
+            }
+            var press = ray.uiPressInput;
+            press.inputSourceMode = XRInputButtonReader.InputSourceMode.ManualValue;
+            void Trigger(bool down)
+            {
+                press.manualPerformed = down;
+                press.manualValue = down ? 1 : 0;
+                preview.SendMessage("PollCubeInputs");
+            }
+            var manager = ray.interactionManager;
+            if (ray.IsHovering(cube)) manager.HoverExit(ray, (IXRHoverInteractable)cube);
+            Trigger(false);
+            Trigger(true);
+            Assert.IsFalse(ray.selectInput.ReadIsPerformed(), "A UI press should stay a UI press");
+            manager.HoverEnterUnconditionally(ray, cube);
+            Assert.IsTrue(ray.IsHovering(cube));
+            Assert.Greater(Tint().g, Tint().r, "The cube should turn teal when aimed at");
+            Trigger(true);
+            Assert.IsFalse(ray.selectInput.ReadIsPerformed(), "Moving from a slider must not grab the cube");
+            Trigger(false);
+            Trigger(true);
+            Assert.IsTrue(ray.selectInput.ReadWasPerformedThisFrame());
+            Assert.IsTrue(ray.selectInput.ReadIsPerformed());
+            ray.StartManualInteraction((IXRSelectInteractable)cube);
+            Assert.IsTrue(cube.isSelected);
+            Assert.Greater(Tint().r, Tint().b, "The held cube should turn amber");
+            manager.HoverExit(ray, (IXRHoverInteractable)cube);
+            Trigger(true);
+            Assert.IsTrue(ray.selectInput.ReadIsPerformed(), "The cube should stay grabbed away from the initial hit");
+            Trigger(false);
+            Assert.IsTrue(ray.selectInput.ReadWasCompletedThisFrame());
+            Assert.IsFalse(ray.selectInput.ReadIsPerformed());
+            ray.EndManualInteraction();
+            Assert.IsFalse(cube.isSelected);
+            preview.enabled = false;
+            Assert.IsNull(ray.selectInput.bypass);
+        }
+
+        [UnityTest]
+        public IEnumerator EmulatorControllers_GripAndRayStayTogether_ValidPoseRestored()
+        {
+            var type = System.Type.GetType("VesselExplorer.Core.EmulatorControllerView, Assembly-CSharp", true);
+            foreach (var scene in new[] { "MedicalLab", "VesselMicroWorld" })
+            {
+                SceneManager.LoadScene(scene);
+                yield return null;
+                var rig = Object.FindFirstObjectByType<XROrigin>();
+                var camera = rig.Camera;
+                var space = rig.CameraFloorOffsetObject.transform;
+                var left = space.Find("Left Controller");
+                var right = space.Find("Right Controller");
+                Assert.IsNull(rig.GetComponent(type), "Normal editor tracking must not be modified");
+                var preview = (Behaviour)rig.gameObject.AddComponent(type);
+                yield return null;
+                // Run both paths even in a batch editor without any tracked devices.
+                left.gameObject.SetActive(false);
+                preview.SendMessage("UpdateGrips");
+                var visual = space.Find("Left Grip Offset/Left Standby/Left Controller Visual");
+                Assert.NotNull(visual);
+                Assert.IsTrue(visual.gameObject.activeInHierarchy);
+                Assert.IsFalse(left.Find("Near-Far Interactor").gameObject.activeInHierarchy);
+                left.gameObject.SetActive(true);
+                right.gameObject.SetActive(true);
+                var rotation = Quaternion.Euler(12f, 15f, 0f);
+                left.localPosition = camera.transform.localPosition;
+                right.localPosition = left.localPosition + new Vector3(0.2f, 1.3f, 0.3f);
+                right.localRotation = rotation;
+                preview.SendMessage("UpdateGrips");
+                Assert.AreSame(left, visual.parent);
+                foreach (var hand in new[] { left, right })
+                {
+                    var model = hand.Find(hand.name + " Visual");
+                    var ray = hand.Find("Near-Far Interactor");
+                    Assert.NotNull(model, hand.name);
+                    Assert.NotNull(ray, hand.name);
+                    Assert.IsTrue(model.gameObject.activeInHierarchy);
+                    Assert.Greater(model.GetComponentsInChildren<MeshRenderer>().Length, 0);
+                    var view = camera.WorldToViewportPoint(hand.position);
+                    Assert.AreEqual(hand == left ? 0.23f : 0.77f, view.x, 0.01f);
+                    Assert.AreEqual(0.225f, view.y, 0.01f);
+                    Assert.AreEqual(0.54f, view.z, 0.01f);
+                    Assert.Less(Vector3.Distance(hand.position, ray.position), 0.01f);
+                    Assert.Less(Vector3.Distance(hand.position, model.position), 0.07f);
+                }
+                Assert.Less(Quaternion.Angle(rotation, right.localRotation), 0.1f);
+                var valid = camera.ViewportToWorldPoint(new Vector3(0.64f, 0.45f, 0.5f));
+                right.localPosition = space.InverseTransformPoint(valid);
+                preview.SendMessage("UpdateGrips");
+                Assert.Less(Vector3.Distance(valid, right.position), 0.001f);
+                left.localPosition = right.localPosition;
+                preview.SendMessage("UpdateGrips");
+                Assert.Greater(Vector3.Distance(left.position, right.position), 0.05f);
+                preview.enabled = false;
+                Assert.Less(Vector3.Distance(valid, right.position), 0.001f);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator LabAndVessel_NoBackgroundLoops_KeepInteractionAndTutorAudio()
+        {
+            foreach (var scene in new[] { "MedicalLab", "VesselMicroWorld" })
+            {
+                SceneManager.LoadScene(scene);
+                yield return null;
+                yield return null;
+                Assert.IsNull(GameObject.Find("Ambience"), scene);
+                var sfx = GameObject.Find("SfxPlayer").GetComponent<AudioSource>();
+                Assert.IsTrue(sfx.isActiveAndEnabled && !sfx.mute && sfx.volume > 0f, scene);
+                foreach (var source in Object.FindObjectsByType<AudioSource>(FindObjectsSortMode.None))
+                {
+                    if (source.gameObject.scene.name != scene) continue;
+                    Assert.IsFalse(source.loop && (source.playOnAwake || source.isPlaying),
+                        scene + " has a looping source on " + source.name);
+                }
+                if (scene == "VesselMicroWorld")
+                {
+                    var voice = GameObject.Find("TutorNPC").GetComponent<AudioSource>();
+                    Assert.IsTrue(voice.isActiveAndEnabled && !voice.mute && voice.volume > 0f);
+                    Assert.IsFalse(voice.loop || voice.playOnAwake);
+                }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Presentation_PortalAndPanelTargetsRemainAccessible()
+        {
+            SceneManager.LoadScene("MedicalLab");
+            yield return null;
+            var guide = GameObject.Find("TaskPanel").transform;
+            Assert.IsFalse(guide.Find("TriggerBadge").GetComponent<Image>().raycastTarget);
+            var volume = guide.Find("VolumeSlider");
+            Assert.IsTrue(volume.Find("Background").GetComponent<Image>().raycastTarget);
+            Assert.IsFalse(volume.Find("Rail").GetComponent<Image>().raycastTarget);
+            var portal = GameObject.Find("ArteryEntrance");
+            Assert.IsTrue(portal.GetComponent<Collider>().enabled);
+            Assert.IsTrue(portal.GetComponent<XRSimpleInteractable>().isActiveAndEnabled);
+            var block = new MaterialPropertyBlock();
+            var renderer = portal.GetComponent<MeshRenderer>();
+            Assert.IsTrue(renderer.sharedMaterial.HasProperty("_Portal"));
+            renderer.GetPropertyBlock(block);
+            Assert.AreEqual(1f, block.GetFloat("_Portal"));
+
+            SceneManager.LoadScene("VesselMicroWorld");
+            yield return null;
+            var vessel = GameObject.Find("VesselEnvironment").transform;
+            var panel = vessel.Find("ArteryPanel");
+            Assert.IsFalse(vessel.Find("QuestPanel/ProgressTrack/Completion").GetComponent<Image>().raycastTarget);
+            Assert.IsFalse(panel.Find("ExperimentPage/ExerciseSlider/Rail").GetComponent<Image>().raycastTarget);
+            Assert.AreNotEqual(panel.Find("ExperimentTab").GetComponent<Button>().image.color,
+                               panel.Find("SettingsTab").GetComponent<Button>().image.color);
+            var layer = GameObject.Find("Endothelium").GetComponent<MeshRenderer>();
+            Assert.AreEqual("Custom/VesselWss", layer.sharedMaterial.shader.name);
+        }
+
+        [UnityTest]
+        public IEnumerator VesselPages_OnlyOneVisible_ExerciseAcceptsDrag()
+        {
+            SceneManager.LoadScene("VesselMicroWorld");
+            yield return null;
+            var vessel = GameObject.Find("VesselEnvironment").transform;
+            var panel = vessel.Find("ArteryPanel");
+            Assert.IsNull(vessel.Find("SettingsPanel"));
+            panel.gameObject.SetActive(true);
+            var experiment = panel.Find("ExperimentPage").gameObject;
+            var controls = panel.Find("ControlsPage").gameObject;
+            var settings = panel.Find("SettingsPage").gameObject;
+            Assert.IsTrue(experiment.activeSelf && !controls.activeSelf && !settings.activeSelf);
+            panel.Find("SettingsTab").GetComponent<Button>().onClick.Invoke();
+            Assert.IsTrue(settings.activeSelf && !experiment.activeSelf && !controls.activeSelf);
+            var volume = settings.transform.Find("VolumeSlider").GetComponent<Slider>();
+            float originalVolume = volume.value;
+            panel.Find("ControlsTab").GetComponent<Button>().onClick.Invoke();
+            Assert.IsTrue(controls.activeSelf && !experiment.activeSelf && !settings.activeSelf);
+            panel.Find("ExperimentTab").GetComponent<Button>().onClick.Invoke();
+            Assert.IsTrue(experiment.activeSelf && !settings.activeSelf && !controls.activeSelf);
+            // The canvas is serialized at z=0 behind the spawned rig. Its first
+            // LateUpdate assigns the screen corner. Rebuilding the layout alone
+            // does not move the world-space canvas.
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+
+            var slider = experiment.transform.Find("ExerciseSlider").GetComponent<Slider>();
+            var track = (RectTransform)slider.handleRect.parent;
+            var hit = slider.transform.Find("Background").GetComponent<Image>();
+            Assert.IsTrue(hit.raycastTarget && slider.IsInteractable() && !slider.wholeNumbers);
+            var raycaster = panel.GetComponent<BaseRaycaster>();
+            var cam = raycaster.eventCamera;
+            Assert.NotNull(cam);
+            RaycastResult Point(float fraction)
+            {
+                var rect = track.rect;
+                var world = track.TransformPoint(new Vector3(Mathf.Lerp(rect.xMin, rect.xMax, fraction), rect.center.y));
+                var view = cam.WorldToViewportPoint(world);
+                Assert.Greater(view.z, cam.nearClipPlane, $"Slider behind camera at {view:F3}");
+                Assert.That(view.x, Is.InRange(0f, 1f), $"Slider outside viewport at {view:F3}");
+                Assert.That(view.y, Is.InRange(0f, 1f), $"Slider outside viewport at {view:F3}");
+                Vector2 screen = cam.WorldToScreenPoint(world);
+                Assert.IsTrue(RectTransformUtility.ScreenPointToLocalPointInRectangle(track, screen, cam, out var local),
+                    $"No intersection with slider at {screen:F2}");
+                Assert.AreEqual(fraction, Mathf.InverseLerp(rect.xMin, rect.xMax, local.x), 0.005f,
+                    $"Projection mismatch at {view:F3}, screen={screen:F2}, local={local:F2}");
+                return new RaycastResult { gameObject = hit.gameObject, module = raycaster, worldPosition = world,
+                    screenPosition = screen, distance = Vector3.Distance(cam.transform.position, world) };
+            }
+            var press = Point(0f);
+            var drag = Point(0.4f);
+            var pointer = new TrackedDeviceEventData(EventSystem.current)
+            {
+                button = PointerEventData.InputButton.Left, position = press.screenPosition,
+                pressPosition = press.screenPosition,
+                pointerPressRaycast = press, pointerCurrentRaycast = press
+            };
+            var target = ExecuteEvents.ExecuteHierarchy(hit.gameObject, pointer, ExecuteEvents.pointerDownHandler);
+            Assert.AreEqual(slider.gameObject, target);
+            pointer.pointerDrag = ExecuteEvents.GetEventHandler<IDragHandler>(hit.gameObject);
+            Assert.AreEqual(target, pointer.pointerDrag);
+            ExecuteEvents.Execute(target, pointer, ExecuteEvents.initializePotentialDrag);
+            pointer.pointerCurrentRaycast = drag;
+            pointer.delta = drag.screenPosition - press.screenPosition;
+            pointer.position = drag.screenPosition;
+            pointer.dragging = true;
+            Assert.IsTrue(ExecuteEvents.Execute(target, pointer, ExecuteEvents.dragHandler));
+            Assert.AreEqual(0.4f, slider.value, 0.015f,
+                $"Slider did not follow drag {press.screenPosition:F2} to {drag.screenPosition:F2}");
+            ExecuteEvents.Execute(target, pointer, ExecuteEvents.pointerUpHandler);
+            yield return null;
+            Assert.AreEqual(0.4f, slider.value, 0.015f, "Exercise value reset after releasing the trigger");
+            Assert.AreEqual(originalVolume, volume.value);
         }
 
         [UnityTest]
@@ -57,6 +447,17 @@ namespace VesselExplorer.Tests
             Assert.NotNull(GameObject.Find("Macrophage1"), "macrophage knowledge object");
             Assert.NotNull(GameObject.Find("PhysioExperiment"), "physio experiment controller");
             Assert.NotNull(GameObject.Find("TubeFloor"), "floor collider so gravity lands inside the vessel");
+            var floor = GameObject.Find("TubeFloor").GetComponent<BoxCollider>().bounds;
+            var inner = GameObject.Find("Endothelium").GetComponent<MeshRenderer>().bounds;
+            foreach (var name in new[] { "InletStop", "OutletStop" })
+            {
+                var barrier = GameObject.Find(name).GetComponent<BoxCollider>();
+                Assert.IsTrue(barrier.enabled && !barrier.isTrigger);
+                Assert.LessOrEqual(barrier.bounds.min.y, floor.min.y);
+                Assert.GreaterOrEqual(barrier.bounds.size.x, inner.size.x * 1.4f);
+                if (name == "InletStop") Assert.AreEqual(floor.min.z, barrier.bounds.max.z, 0.001f);
+                else Assert.AreEqual(floor.max.z, barrier.bounds.min.z, 0.001f);
+            }
             Assert.NotNull(GameObject.Find("TutorNPC"), "AI tutor NPC");
             Assert.NotNull(GameObject.Find("QuestSystem"), "quest/challenge/score managers");
             // Structure checks stay name-based: this assembly cannot reference Assembly-CSharp.

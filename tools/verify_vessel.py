@@ -63,8 +63,27 @@ def verify(path, counts, prefab, mats):
     return data
 
 
+def verify_lining(scene):
+    mesh = MODELS / 'Vessel/vessel_wall_inner.mesh'
+    assert scene.count(guid(mesh)) >= 2, 'Expected the lining renderer and mesh collider'
+    (vertices, faces), = read_mesh(mesh)
+    edges = collections.Counter()
+    caps = [0, 0]
+    for indices in faces:
+        a, b, c = (vertices[i][:3] for i in indices)
+        edges.update(((a,b),(b,c),(c,a)))
+        if max(a[2], b[2], c[2]) < 0.5:
+            caps[0] += 1
+        if min(a[2], b[2], c[2]) > 59.5:
+            caps[1] += 1
+    assert min(caps) > 0, 'Missing vessel end cap'
+    assert all(n == 1 and edges[b,a] == 1 for (a,b), n in edges.items()), 'Open lining or inconsistent winding'
+    print('Closed lining, paired edges across UV seams, cap triangles:', caps)
+
+
 def main():
     scene=(PROJECT/'Scenes/VesselMicroWorld.unity').read_text()
+    verify_lining(scene)
     assert guid(DISC) in scene and guid(MODELS/'Plaque/plaque_blob.mesh') in scene
     for name in ('Plaque/Plaque','Molecules/PCSK9'):
         assert guid(PROJECT/('Prefabs/'+name+'.prefab')) in scene
@@ -85,7 +104,19 @@ def main():
     author=(PROJECT/'Editor/MedicalDataContent.cs').read_text()
     assert all(e['knowledge']['description'] in author for e in entities if e['id'] in ('pcsk9','plaque'))
     wav=PROJECT/'Audio/Ambience/ambience_vessel.wav'
-    assert guid(wav) in scene and guid(wav) in (PROJECT/'Data/AudioCatalog.asset').read_text()
+    # The archived loops stay reproducible but are not played in either scene.
+    catalog = (PROJECT/'Data/AudioCatalog.asset').read_text()
+    archived = [guid(wav), guid(PROJECT/'Audio/Ambience/ambience_lab.wav')]
+    assert all(clip in catalog for clip in archived)
+    for current in ((PROJECT/'Scenes/MedicalLab.unity').read_text(), scene):
+        assert not any(clip in current for clip in archived)
+        assert '  m_Name: Ambience\n' not in current
+        assert 'VesselExplorer.Core.SfxPlayer' in current and 'VesselExplorer.Core.HapticsFeedback' in current
+        for source in re.findall(r'^AudioSource:\n(.*?)(?=^--- !u!|\Z)', current, re.S | re.M):
+            assert '  Loop: 1\n' not in source
+            assert '  m_PlayOnAwake: 1\n' not in source
+    assert re.search(r'voiceSource: \{fileID: [1-9]\d*\}', scene)
+    print('Lab and vessel have no background loops. Interaction sources and tutor voice are wired.')
     with tempfile.TemporaryDirectory() as scratch:
         audio_gen.gen_vessel(scratch)
         assert wav.read_bytes()==(Path(scratch)/wav.name).read_bytes()

@@ -1,130 +1,136 @@
-# Vessel Explorer · 血管探险 (PICO VR 医学教育游戏 Demo)
+# Vessel Explorer 工程指南
 
-面向 PICO VR 的心血管病理机制沉浸式医学教育 Demo。需求来源:参见上级目录 `../demo.md`(PICO 医学教育游戏 Demo — 产品需求与技术开发说明 V1.0)。
+[项目首页与五项任务](../README.md) · [PICO 模拟器](Documentation/PICO模拟器操作.md) · [Unity 编辑器与真机手柄](Documentation/手柄操作键位.md) · [部署检查表](Documentation/部署与真机验收清单.md) · [缺陷记录](Documentation/错误记录本.md) · [素材登记](Documentation/AssetCredits.md)
 
-📖 **任务与操作流程文档**(测试/验收/演示用):[Documentation/任务与操作流程.md](Documentation/任务与操作流程.md) · **手柄操作键位**(完整查阅):[Documentation/手柄操作键位.md](Documentation/手柄操作键位.md) · **错误记录本**(缺陷史/开放项/防复发):[Documentation/错误记录本.md](Documentation/错误记录本.md) ·
+本目录是 Unity 工程根目录。以下命令均从本目录执行。要跑一次完整体验，先打开 `Assets/_Project/Scenes/Bootstrap.unity`，按 Play，再按任意键进入实验室。
 
-🚀 **部署与真机验收清单**(PICO 出包/安装/逐项验收):[Documentation/部署与真机验收清单.md](Documentation/部署与真机验收清单.md)
-🎬 **演示视频录制流程**(三路线+分镜+排练清单):[Documentation/演示视频录制流程.md](Documentation/演示视频录制流程.md) 外部素材来源与许可:[Documentation/AssetCredits.md](Documentation/AssetCredits.md)
+### 画面与交互检查
 
-## 当前进度
+- 实验室采用深蓝网格地面。将射线对准红色血管入口，青色环会亮起，按握把进入。顶部小球可移动操作指引，松手固定。
+- 血管内壁使用深红内皮纹理和随视角变化的高光。实验页可拖动运动刺激，观察数值与黄橙色剪切应力区域的变化。左上角的进度条随任务完成更新。
+- PICO 模拟器中，若两手重叠、贴近相机或移出可视区域，手柄和射线起点会一同回到视野下方。原始位置可用时自动恢复。灰色手柄表示该侧正在待机，无法点击。检查 Unity 日志中 `[HandView]` 的 `raw`、`shown`、`adjusted`、`active` 和 `model`。真机正常启动时保留原生跟踪。
 
-- ✅ **Phase 1 已交付并验证**(2026-12-09):VR 基础环境 —— 双场景、XRI 3 移动/传送/抓取、任务面板、Core 框架。
-- ✅ **Phase 2 已交付并验证**(2026-12-09):血管微观世界 —— VesselMicroWorld 场景、程序化血管/内皮/红细胞/LDL/斑块、粒子血流、正常/病变切换、Data/ 数据驱动。
-- ✅ **Phase 3 已交付并验证**(2026-12-09):医学交互系统 —— PCSK9 分子靶点(抓取+摇杆缩放)、巨噬细胞/泡沫细胞(吞噬演示)、知识面板升级(关联概念+审核状态+关闭)、关系高亮。
-- ✅ **Phase 4 已交付并验证**(2026-12-09):物理与生理模拟 —— 剪切应力顶点色热力图(泊肃叶教学近似+自写 URP Shader)、三因子血流合成(状态×滑杆×运动)、神经—心血管教学模型(运动→交感/副交感→心率→流速,参数走 physio_model.json)、心跳视觉、实验区 UI(滑杆×3+读数+方向反转);测试全绿(**EditMode 22/22 + PlayMode 3/3**)。
-- ⏳ Phase 5(游戏任务系统与 AI 导师:状态机导师、任务/挑战、学习报告)待确认后开工。
+## 1. 打开前核对环境
 
-## 环境版本锁定(本机已验证)
-
-| 组件 | 版本 | 状态 |
-| --- | --- | --- |
-| Unity Editor | 6000.3.30f1 (Unity 6.3 LTS, revision 2fdaaa454674) | 已安装,C# 9.0 |
-| 渲染管线 | URP 17.3.0(编辑器 BuiltInPackages 内置) | 模板预配置 |
-| XR | XR Plugin Management 4.6.1 + XRI 3.3.2 + Core Utils 2.6.0 | 编译/测试全绿 |
-| PICO SDK | Integration SDK 3.4.0(`com.unity.xr.picoxr`,本地引用 `~/Desktop/workspace/pico-unity-integration-sdk`) | × Unity 6.3 兼容闭环 |
-| Input System | 1.20.1(activeInputHandler = Input System) | 已验证 |
-| TMP | ugui 2.0 内置 TMP;essentials 已导入 `Assets/TextMesh Pro/` | 已验证 |
-| 构建目标 | Android / IL2CPP / ARM64 / Vulkan+GLES3 / Linear / Multiview / minSdk 29 | bootstrap 一键配置 |
-
-> PICO SDK 为**本地目录引用**(manifest `file:`)。移动 `demo_qiqu` 或 SDK 目录需同步改 `Packages/manifest.json`。PICO 3.x 自带 OpenXR 基础,不引入独立 `com.unity.xr.openxr` 包。
-
-## Editor 内运行验证(无头显)
-
-1. Unity Hub 打开本目录 → 打开 `Assets/_Project/Scenes/MedicalLab.unity` → Play。
-2. 场景内已放置 **XR Interaction Simulator**(XRI 3 官方模拟器):Play 后屏幕出现模拟器菜单,显示当前键位;`Tab` 切换 FPS/设备模式,`[` `]` 激活左/右手柄;要回到"人跟着走"的状态按一次 `Tab`(屏显示意图里头显高亮)。
-3. 验证点 = Phase 1 验收:① 射线指向地面 → 扳机**传送**;② 抓取悬浮蓝方块并旋转(`XRGrabInteractable`);③ 按 `M` / 手柄 menu 键开关**任务面板**;④ Bootstrap 场景按任意键进入实验室。
-4. 批量回归:`-runTests -testPlatform EditMode / PlayMode`(结果 XML 在 demo_qiqu 根目录)。
-
-## 场景配置说明
-
-| 场景 | 内容 |
+| 项目 | 本工程的配置 |
 | --- | --- |
-| `Bootstrap.unity` | 入口大堂:主相机 + 屏幕指令 + `BootstrapLauncher`(任意键 → `SceneFlowController.EnterLab()`) |
-| `MedicalLab.unity` | 实验室:传送地面 + 四墙 + **XRRig** + TaskPanel + InteractableCube + **ArteryEntrance**(发光胶囊门,射线选中 → 进入血管世界) |
-| `VesselMicroWorld.unity` | 血管微观世界(60m 隧道):**VesselEnvironment** 根(`VesselEnvironment` + `VesselStateController`)、**VesselWall**(内外双层管壁,双面渲染)、**Endothelium**(独立内皮层,WSS 顶点色热力图,可选中考点)、**BloodFlow**(RBC/LDL 双粒子系统,三因子速度合成)、**Plaques**(独立斑块层 ×4)、**LdlSample**(可抓取 LDL)、**Pcsk9Sample**(PCSK9,抓取+摇杆缩放)、**Macrophage1/2** + **FoamCell1**(吞噬演示)、**HeartVisual**(按 HR 脉冲的心跳)、**ShearStress**(热力图更新器)、传送踏板 ×5、**ArteryPanel**(场景按钮 ×5 + 生理实验区:血流速度/血管截面/运动刺激滑杆 ×3、心率读数、血流方向反转)、**InfoBubble 知识面板**(关联概念+审核状态+关系高亮)、**PhysioExperiment** 实验控制器、返回实验室传送门 |
+| Unity | `6000.3.30f1`，精确版本见 [ProjectVersion.txt](ProjectSettings/ProjectVersion.txt) |
+| Android | Android Build Support、SDK、NDK、OpenJDK，目标架构 ARM64，IL2CPP，最低 API 29 |
+| XR | PICO Integration SDK 3.4.0、XR Interaction Toolkit 3.3.2、XR Core Utils 2.6.0 |
+| 渲染与输入 | URP、Linear 色彩空间、Input System 1.20.1、UGUI 与 TextMesh Pro |
+| 离线检查 | Python 3，使用仓库内的 `tools/` 脚本 |
 
-XRI 3 移动模型:Starter Rig 预制体**不含** locomotion;`LocomotionMediator`(自动带 `XRBodyTransformer`)+ `TeleportationProvider` 由构建器补挂;传送触发 = Ray Interactor 选中 `TeleportationArea`,无需手写输入接线。
+**最容易阻止首次导入的是 PICO SDK 的本地路径。** [Packages/manifest.json](Packages/manifest.json) 中的 `com.unity.xr.picoxr` 使用 `file:` 引用，相对路径从 `Packages/` 目录解析。请确认目标目录包含 SDK 的 `package.json`。如果 SDK 放在其他位置，修改这一项即可。包解析结果见 [packages-lock.json](Packages/packages-lock.json)。
 
-## 目录结构(demo.md 5.3)
-
-```
-Assets/
-├── Scenes/、Settings/            # URP 模板资产 + SampleScene(模板遗留)
-├── TextMesh Pro/                 # TMP essentials(构建器离线导入)
-├── Samples/XR Interaction Toolkit/3.3.2/   # Starter Assets + XR Interaction Simulator
-└── _Project/
-    ├── Editor/                   # ProjectBootstrap / Phase1Runner / SceneBuilder
-    ├── Scenes/                   # Bootstrap / MedicalLab(构建器生成,可重建)
-    ├── Scripts/Core/             # EventBus / GameManager / SceneFlowController /
-    │                             # BootstrapLauncher / TaskPanelToggle
-    ├── Tests/Editor/             # EditMode 测试(8)
-    ├── Tests/PlayMode/           # PlayMode 测试(2)+ 全平台 asmdef
-    ├── Prefabs/Medical/          # InteractableCube(抓取样例)
-    ├── Art/Materials/            # Floor / Wall / InteractableCube (URP Lit)
-    ├── Data/                     # Biomarkers / MolecularTargets / Pathology / Quests(Phase 3 起用)
-    └── Scripts/{XR,Medical,Simulation,Gameplay,AI}   # 后续阶段
-```
-
-核心场景/材质/Prefab 均程序化重建(幂等),两种入口:
-- **编辑器菜单**:`Vessel Explorer → Rebuild Scenes & Materials`(工程在编辑器里打开时用这个)
-- **batch 模式**:`-executeMethod VesselExplorer.EditorTools.Phase1Runner.RunAll`(工程必须未被占用)
-
-## 批量构建 / 测试
+在 macOS 上可先用以下命令检查当前路径和资源。资产检查会核对场景、网格和材质引用，也会验证实验室和血管场景均无循环背景声。环境音素材留作归档，检查时会在临时目录重新合成并比对。运行中保留导师语音、操作音效和运动刺激触发的短心搏音。
 
 ```bash
-U=/Applications/Unity/Hub/Editor/6000.3.30f1/Unity.app/Contents/MacOS/Unity
-# 重建全部(幂等):项目设置 → TMP → 材质 → Prefab → 场景 → BuildSettings
-"$U" -batchmode -quit -projectPath <本目录> -executeMethod VesselExplorer.EditorTools.Phase1Runner.RunAll -logFile build.log
-# 测试
-"$U" -batchmode -projectPath <本目录> -runTests -testPlatform EditMode -testResults edit.xml -logFile e.log
-"$U" -batchmode -projectPath <本目录> -runTests -testPlatform PlayMode -testResults play.xml -logFile p.log
+python3 - <<'PY'
+import json
+from pathlib import Path
+manifest = Path("Packages/manifest.json")
+source = json.loads(manifest.read_text())["dependencies"]["com.unity.xr.picoxr"]
+sdk = (manifest.parent / source.split("file:", 1)[1] / "package.json").resolve()
+print(sdk)
+package = json.loads(sdk.read_text())
+assert package["name"] == "com.unity.xr.picoxr"
+print(package["version"])
+PY
+python3 -B ../tools/verify_vessel.py
 ```
 
-## 签名与 PICO 50-APK 限制
+## 2. 选择调试入口
 
-PICO 系统自 5.11.0 起,一个签名最多关联 50 个 APK;反复装 debug 包会耗尽**默认 debug 签名**的配额。工程已配置项目专属签名(构建时自动生效):
+| 场景 | 适合检查 | 预期表现 |
+| --- | --- | --- |
+| [Bootstrap](Assets/_Project/Scenes/Bootstrap.unity) | 完整启动流程 | 任意按键进入实验室 |
+| [MedicalLab](Assets/_Project/Scenes/MedicalLab.unity) | 悬浮面板、抓取和场景切换 | 操作指引在左前方随眼高定位。抓住顶部小球移动，松开后停在新位置。用握把选中右侧血管入口 |
+| [VesselMicroWorld](Assets/_Project/Scenes/VesselMicroWorld.unity) | 实验、任务、音画和边界 | 左上任务进度，右上微观世界。默认显示生理实验页。挑战与报告在同一场景内切换 |
 
-| 项 | 值 |
+在 Game 视图切到模拟器手柄模式。用 `T` 点按钮或按住拖动滑杆，用 `G` 选择对象和抓取把手。血管场景里 `M`、`N`、`B` 分别控制微观世界、任务进度和知识面板，`R` 复位。真机上微观世界用 A/X，任务进度用 B/Y，知识面板用摇杆下压。
+
+## 3. 构建 Android APK
+
+Unity 菜单 **Vessel Explorer → Phase 6 · Build Android APK** 会打包当前场景，输出 [构建脚本](Assets/_Project/Editor/Phase6Runner.cs) 中指定的 `Builds/Android/VesselExplorer.apk`。仅修改脚本、着色器或已保存的场景时，可以直接构建。桌面 Play 不会更新头显中的安装包。
+
+命令行构建前先保存并关闭正在使用该工程的 Unity 编辑器。下例适用于 Unity Hub 的 macOS 默认安装目录。
+
+```bash
+UNITY="/Applications/Unity/Hub/Editor/6000.3.30f1/Unity.app/Contents/MacOS/Unity"
+mkdir -p Logs
+"$UNITY" -batchmode -quit -buildTarget Android -projectPath "$PWD" \
+  -executeMethod VesselExplorer.EditorTools.Phase6Runner.BuildAndExit \
+  -logFile "$PWD/Logs/android-build.log"
+grep -F '[Phase6] Android build Succeeded' Logs/android-build.log
+```
+
+构建脚本使用 `Keystore/vessel-explorer-debug.keystore` 进行演示签名。正式分发前应配置独立的发布签名并确认包名。检查日志中的成功标记和 APK 修改时间，避免误装上次的产物。
+
+连接已授权的 PICO 设备，在 `adb` 已加入 PATH 的终端中执行以下命令。覆盖安装需要兼容的原应用签名。遇到签名冲突先确认当前应用与安装包的身份，卸载会清除本地学习进度。
+
+```bash
+adb devices
+adb install -r Builds/Android/VesselExplorer.apk
+adb logcat -s Unity | grep -E 'VesselPerf|QuestFlow|Vessel|Exception'
+```
+
+## 4. 回归测试
+
+### 自动化检查
+
+在 Unity Test Runner 分别执行 EditMode 和 PlayMode。命令行也可运行，结果保存在 `Logs/`。检查两个 XML 的失败数及日志中的编译异常。
+
+```bash
+UNITY="/Applications/Unity/Hub/Editor/6000.3.30f1/Unity.app/Contents/MacOS/Unity"
+mkdir -p Logs
+for mode in EditMode PlayMode; do
+  "$UNITY" -batchmode -projectPath "$PWD" -runTests -testPlatform "$mode" \
+    -testResults "$PWD/Logs/$mode.xml" -logFile "$PWD/Logs/$mode.log" || break
+done
+```
+
+### 佩戴头显逐项检查
+
+| 操作 | 通过条件 |
 | --- | --- |
-| Keystore | `Keystore/vessel-explorer-debug.keystore`(项目根目录) |
-| Alias | `vesseldebug` |
-| 密码 | `vessel-demo-2026`(⚠️ 仅 Demo 用;正式发布必须换独立受保护 keystore) |
+| 进入 MedicalLab 后等待 10 秒，改变眼高，再将指引面板拖高并松手 | 抓取前面板保持在视线略上方，松手后保持在放置位置。音量与退出按钮可操作。右侧练习方块在首次抓放后才受重力影响 |
+| 在血管内左右转头，分别按 A/X、B/Y | 默认两个面板顶边对齐，中间可观察血流。每个按键只切换对应面板 |
+| 在「生理实验」把运动刺激从 0% 拖至 100%，再拖回 | 滑块和百分比同步，默认参数下心率从 60 变到 160 bpm 再返回。提前试过后，第五项仍能从低于 50% 再次跨过阈值 |
+| 打开「设置」调音量，切到「场景控制」再回到实验页 | 同时只出现一页。各滑杆保留数值，音量不会随运动刺激变化 |
+| 切换病变、播放吞噬演示，完成五项任务 | 斑块出现，知识面板在下方。挑战和报告期间主面板与设置一起收起 |
+| 在 0.6、1.0、1.4 倍截面下走到两端，前倾、后退、使用传送踏板 | 看不到敞口，视角保持在管内，步道和返回入口可用 |
+| 恢复初始参数，等待热力图刷新，再将射线指向内皮 | 内皮保持深红。加载和悬停时整面管壁不会突然变成浅粉或蓝白 |
+| 连续听至少 24 秒，分别在正常、病变状态停留 | 确认没有持续底噪，操作提示和导师语音仍可听见。记录 `[VesselPerf]` 的帧率、P95 帧时、红细胞粒子数和分配内存 |
 
-**换签名后装不上?** 新签名 ≠ 旧签名,Android 拒绝覆盖安装——先卸载设备上的旧版再装:
-- 头显里:设置 → 应用管理 → 卸载「Vessel Explorer」
-- 或数据线连接后:`adb uninstall com.vesselxplorer.demo`
+以上为验收标准。记录实测结果时请附设备型号、APK 构建时间或哈希，以及对应的 XML 和日志。离线网格检查或脚本编译不能替代 Unity 运行和真机测试。
 
-触发方式:编辑器菜单 `Vessel Explorer → Rebuild Scenes & Materials`(会应用签名配置),之后正常 Build & Run。
+## 5. 修改与重建
 
-## Data/ 数据驱动结构(Phase 2 起)
+| 修改目标 | 代码或数据入口 |
+| --- | --- |
+| 面板布局、分页、跟随及抓取 | [微观世界构建器](Assets/_Project/Editor/VesselMicroWorldBuilder.cs)、[实验室构建器](Assets/_Project/Editor/SceneBuilder.cs)、[切页控制](Assets/_Project/Scripts/Medical/SceneInteractionController.cs)、[定位](Assets/_Project/Scripts/Medical/FaceCamera.cs)、[抓取](Assets/_Project/Scripts/Medical/PanelHandle.cs) |
+| 运动刺激、流速和应力图 | [实验控制器](Assets/_Project/Scripts/Medical/PhysioExperimentController.cs)、[教学参数](Assets/_Project/Data/Simulation/physio_model.json)、[应力模型](Assets/_Project/Scripts/Simulation/ShearStressModel.cs)、[管壁着色器](Assets/_Project/Art/Shaders/VesselWss.shader) |
+| 血管封口和防跌落 | [内皮生成](Assets/_Project/Editor/Phase2Assets.cs)、[头显与步道限位](Assets/_Project/Scripts/Medical/VesselContainment.cs) |
+| 任务、挑战、导师与存档 | [任务数据](Assets/_Project/Data/Quests/)、[流程控制](Assets/_Project/Scripts/Gameplay/QuestFlowController.cs)、[本地存档](Assets/_Project/Scripts/Core/SaveStore.cs) |
+| 场景生成与内容源 | [Phase2Runner](Assets/_Project/Editor/Phase2Runner.cs)、[MedicalDataContent](Assets/_Project/Editor/MedicalDataContent.cs)、[运行时数据](Assets/_Project/Data/) |
 
+**全量重建会写回生成数据、网格、材质、预制体和场景。** 重建前请保存或提交需要保留的修改。更改生成的 JSON 时同步修改 `MedicalDataContent.cs`，调整场景布局时同步更新构建器。需要从源码重新生成时，使用菜单 **Vessel Explorer → Rebuild All (Phase 1-3)** 或以下命令。
+
+```bash
+UNITY="/Applications/Unity/Hub/Editor/6000.3.30f1/Unity.app/Contents/MacOS/Unity"
+mkdir -p Logs
+"$UNITY" -batchmode -quit -projectPath "$PWD" \
+  -executeMethod VesselExplorer.EditorTools.Phase2Runner.RunAll \
+  -logFile "$PWD/Logs/rebuild.log"
 ```
-Data/
-├── Medical/     entities.json(实体:id/name/category/visual/knowledge/interactions,含审核状态)
-│                concepts.json(概念:LDL_C/APOB/ATHEROSCLEROSIS…)  relationships.json(知识图谱边)
-├── Scenes/      vessel_micro_world.json
-└── Simulation/  normal_state.json / diseased_state.json(stenosis/plaqueSize/flowSpeed/density/showPlaque)
-```
-运行时经 `MedicalDataManifest`(TextAsset 引用)→ `MedicalEntityDatabase` 加载;**实体/概念/关系全部数据驱动,脚本零硬编码医学内容**。扩展接口已预留:`IMedicalEntity` / `IInspectable` / `IInteractable` / `IEntityDataProvider`(Phase 3 直接新增实体与关系,不改 VesselEnvironment)。
 
-## 已知问题
+## 6. 常见问题
 
-1. `Assets/TextMesh Pro/Shaders/TMP_SDF-*HDRP/URP*.shadergraph` 导入报 10 项错误(include 无法解析)。classic TMP shader 来自 ugui 包本体,默认渲染路径不受影响;Phase 6 清理这些噪音文件。
-2. PlayMode 测试程序集为**全平台** asmdef(XRI 测试发现要求);Phase 6 打包前需处理其 `UnityEditor.TestRunner` 引用(测试代码包 player 会失败)。
-3. PICO SDK `Platform/Samples` 自带 CS0618 过时 API 警告(SDK 示例代码,非阻塞)。
-4. batch 模式下 `AssetDatabase.ImportPackage` 静默无效——TMP essentials 由构建器以解包方式导入(已固化,勿删 `Assets/TextMesh Pro/`)。
-5. 无头显阶段,手柄 menu 键路径(`TaskPanelToggle`)仅经代码审查,待模拟器/真机确认。
-6. 医学内容边界(demo.md 8.2):教学模拟需标注假设;不诊断/不推荐治疗;不得表现"运动直接清除斑块"。**Data/ 中的状态数值与实体描述均为演示参数/教学简化,待医学专家审核(entities/concepts 中已标注 draft)**。
-7. 血流为 Particle System + Mesh 粒子的 CPU 模拟(assets.md §3 第一阶段方案);VFX Graph/Compute 须真机验证能力后再评估(场景启动日志会输出 Graphics API/Compute 支持)。斑块生长、流动扰动均为视觉参数,非 CFD。
-8. Phase 2 真机性能基线(RBC ~800 实例 / LDL ~120)尚未测,Phase 6 打包时记录。
-9. **生理/剪切力模型全部为教学演示参数**(physio_model.json 标注),心率/τ 数值不构成真实生理预测;不得表现「运动直接清除斑块」(demo.md 8.2)。WSS 热力图为 0.25s 节流的顶点色更新,非逐帧 CFD。
+- **运动刺激拖不动**　确认右上角是「生理实验」页，射线指向滑轨，使用扳机。若还有单独的设置浮窗，说明运行的是旧场景或旧 APK。检查场景中只有 `ArteryPanel/SettingsPage`，没有独立的 `SettingsPanel`。
+- **找回实验室操作指引**　按菜单键、手柄主键或键盘 `M` 隐藏，再按一次即可让面板回到当前视线左前方。面板跟随时中心通常在眼高上方 12 厘米，底边离地至少 12 厘米。抓取顶部小球后停止跟随，松手固定。
+- **模拟器视点贴地**　[实验室眼高保护](Assets/_Project/Scripts/Medical/LabEyeHeight.cs) 在启动或跟踪空间重置后的 3 秒内检查眼高。若高度低于 40 厘米，临时将头部和手柄一起抬至 1.5 米眼高。原始眼高恢复到 65 厘米时撤销补偿。查看 Unity 日志中的 `[LabHeight]`，`raw` 是补偿前相对 XR Origin 的高度，`lift` 是补偿量，`eye` 是相机实际离地高度，单位均为米。
+- **看不到斑块**　默认从正常状态开始。在「场景控制」选择「正常 / 病变」。若主面板被手动移走，可重新进入血管场景恢复默认位置。
+- **进入场景后任务进度不同**　学习进度保存在本机。报告页的「重新探索」会重置学习进度，音量单独保留。
+- **构建成功但头显无变化**　核对安装包路径、构建时间和设备。确认当前窗口打开的是打包所用的工程，随后重新安装 APK。
 
-## 开发阶段(demo.md 六)
-
-- ✅ Phase 1:VR 基础环境(本 README 顶部)
-- ⏳ Phase 2:血管微观世界 —— 血管模型、血流粒子、红细胞、斑块、正常/病变切换
-- ⏳ Phase 3:医学交互系统 —— LDL-C / PCSK9 / 巨噬细胞对象、信息面板、知识关联(数据驱动,`Data/`)
-- ⏳ Phase 4:物理与生理模拟 —— 血流速度参数、剪切力颜色映射、自主神经调节
-- ⏳ Phase 5:任务系统与 AI 导师 —— 状态机导师、任务/挑战、学习报告
-- ⏳ Phase 6:真机测试、性能优化、APK 打包(含已知问题 1/2 清理)
+教学数据和医学条目仍需专业审核。实验参数、心率和剪切应力均用于说明模型行为，不用于个人健康评估。

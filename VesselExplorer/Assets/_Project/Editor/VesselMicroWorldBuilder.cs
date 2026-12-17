@@ -227,7 +227,6 @@ namespace VesselExplorer.EditorTools
             var bubble = BuildInfoBubble(root);
             BuildPanel(root, env, stateController, demo, bubble, flow, wss, heart,
                 new[] { wall.transform, endo.transform, plaquesGo.transform });
-            BuildSettings(root); // P1-3: 音量 + 退出设置条
 
             // XR rig / manager / simulator (shared Phase 1 helpers).
             // Spawn with feet on the tube floor so gravity settles instead of falling out.
@@ -237,8 +236,7 @@ namespace VesselExplorer.EditorTools
 
             // P0 打磨: 后处理 + 音频 + 震动(与 MedicalLab 共用 helper)。
             SceneBuilder.EnsureScenePostProcessing();
-            var catalog = Phase2Assets.LoadAudioCatalog();
-            SceneBuilder.EnsureAudioAndHaptics(catalog, catalog != null ? catalog.vesselAmbience : null);
+            SceneBuilder.EnsureAudioAndHaptics(Phase2Assets.LoadAudioCatalog());
 
             // 模拟器移动不走碰撞 → 逐帧按相机位置约束在管内 + R 键复位。
             var containment = root.AddComponent<VesselContainment>();
@@ -334,48 +332,81 @@ namespace VesselExplorer.EditorTools
         {
             var panel = new GameObject("ArteryPanel");
             panel.transform.SetParent(root.transform);
-            var panelFace = panel.AddComponent<FaceCamera>(); // 跟随用户 + 面向用户
+            var panelFace = panel.AddComponent<FaceCamera>();
             panelFace.followPosition = true;
-            panelFace.offset = new Vector3(0.95f, 0.05f, 1.9f); // 右前方 1.9m
-            var canvas = panel.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.WorldSpace;
+            panelFace.dock = FaceCamera.Dock.UpperRight;
+            panelFace.offset = new Vector3(0.46f, 0.36f, 0.82f);
+            panelFace.refaceAngleDegrees = 50f;
+            panel.AddComponent<Canvas>().renderMode = RenderMode.WorldSpace;
             panel.AddComponent<TrackedDeviceGraphicRaycaster>();
             var rect = panel.GetComponent<RectTransform>();
-            rect.sizeDelta = new Vector2(700f, 840f);
-            rect.localScale = Vector3.one * 0.0019f;
+            rect.sizeDelta = new Vector2(680f, 540f);
+            rect.localScale = Vector3.one * 0.00072f;
 
             var bg = new GameObject("Background", typeof(Image));
-            bg.transform.SetParent(panel.transform, false);
-            bg.GetComponent<RectTransform>().sizeDelta = new Vector2(700f, 840f);
-            bg.GetComponent<Image>().color = new Color(0.05f, 0.08f, 0.13f, 0.92f);
+            bg.transform.SetParent(rect, false);
+            bg.GetComponent<RectTransform>().sizeDelta = rect.sizeDelta;
+            bg.GetComponent<Image>().color = new Color(0.035f, 0.075f, 0.13f, 0.96f);
             UiStyler.StylePanelBackground(bg);
+            var title = CreateCanvasText(rect, "Title", "血管微观世界", 33f,
+                new Vector2(-114f, 220f), new Vector2(388f, 54f));
+            title.alignment = TextAlignmentOptions.Left;
+            UiStyler.StyleTitle(title);
+            var returnBtn = CreateCanvasButton(rect, "ReturnToLab", "返回实验室",
+                new Vector2(212f, 220f), new Vector2(192f, 54f));
 
-            UiStyler.StyleTitle(CreateCanvasText(panel.transform, "Title", "血管微观世界 · Vessel Micro World", 32f,
-                new Vector2(0f, 348f), new Vector2(650f, 56f)));
-            var stateBtn = CreateCanvasButton(panel.transform, "StateToggle", "切换 正常 / 病变",
-                new Vector2(0f, 284f), new Vector2(360f, 54f));
-            var pauseBtn = CreateCanvasButton(panel.transform, "PauseToggle", "暂停 / 继续血流",
-                new Vector2(0f, 222f), new Vector2(360f, 54f));
-            var demoBtn = CreateCanvasButton(panel.transform, "PhagocytosisDemo", "演示:LDL 被吞噬 → 泡沫细胞",
-                new Vector2(0f, 160f), new Vector2(420f, 58f));
-            var returnBtn = CreateCanvasButton(panel.transform, "ReturnToLab", "返回实验室",
-                new Vector2(0f, 98f), new Vector2(360f, 54f));
-            var hideBtn = CreateCanvasButton(panel.transform, "HidePanel", "关闭知识面板",
-                new Vector2(0f, 36f), new Vector2(280f, 50f));
+            Button Tab(string name, string label, float x) =>
+                CreateCanvasButton(rect, name, label, new Vector2(x, 148f), new Vector2(196f, 58f));
+            var experimentTab = Tab("ExperimentTab", "生理实验", -210f);
+            var controlsTab = Tab("ControlsTab", "场景控制", 0f);
+            var settingsTab = Tab("SettingsTab", "设置", 210f);
 
-            CreateCanvasText(panel.transform, "Separator", "── 生理实验 · 教学模型 ──", 26f,
-                new Vector2(0f, -22f), new Vector2(640f, 44f));
-            // E-40: 滑杆命中条带 400×38(世界≈8cm 高)太难命中 → 420×56, 间距/读数区/方向键相应让位。
-            var flowSlider = CreateLabeledSlider(panel.transform, "FlowSpeedSlider", "血流速度",
-                new Vector2(0f, -70f), 0.2f, 3f, 1f);
-            var lumenSlider = CreateLabeledSlider(panel.transform, "LumenSlider", "血管截面",
-                new Vector2(0f, -136f), 0.6f, 1.4f, 1f);
-            var exerciseSlider = CreateLabeledSlider(panel.transform, "ExerciseSlider", "运动刺激",
-                new Vector2(0f, -202f), 0f, 1f, 0f);
-            var readout = CreateCanvasText(panel.transform, "Readout", "", 24f,
-                new Vector2(0f, -292f), new Vector2(640f, 110f));
-            var directionBtn = CreateCanvasButton(panel.transform, "DirectionToggle", "血流方向反转",
-                new Vector2(0f, -384f), new Vector2(300f, 52f));
+            RectTransform Page(string name)
+            {
+                var page = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
+                page.SetParent(rect, false);
+                page.anchoredPosition = new Vector2(0f, -66f);
+                page.sizeDelta = new Vector2(620f, 364f);
+                return page;
+            }
+            var experiment = Page("ExperimentPage");
+            var controls = Page("ControlsPage");
+            var settings = Page("SettingsPage");
+            var flowSlider = CreateLabeledSlider(experiment, "FlowSpeedSlider", "血流速度",
+                133f, 0.2f, 3f, 1f, out var flowValue);
+            var lumenSlider = CreateLabeledSlider(experiment, "LumenSlider", "血管截面",
+                52f, 0.6f, 1.4f, 1f, out var lumenValue);
+            var exerciseSlider = CreateLabeledSlider(experiment, "ExerciseSlider", "运动刺激",
+                -29f, 0f, 1f, 0f, out var exerciseValue);
+            var readout = CreateCanvasText(experiment, "Readout", "", 22f,
+                new Vector2(0f, -121f), new Vector2(620f, 110f));
+
+            var stateBtn = CreateCanvasButton(controls, "StateToggle", "正常 / 病变",
+                new Vector2(-159f, 108f), new Vector2(296f, 78f));
+            var pauseBtn = CreateCanvasButton(controls, "PauseToggle", "暂停 / 继续血流",
+                new Vector2(159f, 108f), new Vector2(296f, 78f));
+            var directionBtn = CreateCanvasButton(controls, "DirectionToggle", "反转血流方向",
+                new Vector2(-159f, 4f), new Vector2(296f, 78f));
+            var hideBtn = CreateCanvasButton(controls, "HidePanel", "关闭知识面板",
+                new Vector2(159f, 4f), new Vector2(296f, 78f));
+            var demoBtn = CreateCanvasButton(controls, "PhagocytosisDemo", "演示 LDL 吞噬与泡沫细胞形成",
+                new Vector2(0f, -108f), new Vector2(614f, 84f));
+
+            var volume = CreateLabeledSlider(settings, "VolumeSlider", "全局音量",
+                120f, 0f, 1f, 1f, out var volumeValue);
+            CreateCanvasText(settings, "Shortcuts", "A / X  或  M    显示或隐藏微观世界\nB / Y  或  N    显示或隐藏任务进度",
+                24f, new Vector2(0f, 8f), new Vector2(610f, 94f));
+            var quit = CreateCanvasButton(settings, "QuitButton", "退出应用",
+                new Vector2(0f, -112f), new Vector2(306f, 70f));
+            quit.image.color = new Color(0.58f, 0.19f, 0.23f);
+            var ctlGo = new GameObject("SettingsCtl");
+            ctlGo.transform.SetParent(root.transform);
+            var ctl = ctlGo.AddComponent<SettingsController>();
+            ctl.volumeSlider = volume;
+            ctl.volumeValue = volumeValue;
+            ctl.quitButton = quit;
+            controls.gameObject.SetActive(false);
+            settings.gameObject.SetActive(false);
 
             var controllerGo = new GameObject("PhysioExperiment");
             controllerGo.transform.SetParent(root.transform);
@@ -385,6 +416,9 @@ namespace VesselExplorer.EditorTools
             physio.flowSpeedSlider = flowSlider;
             physio.lumenSlider = lumenSlider;
             physio.exerciseSlider = exerciseSlider;
+            physio.flowValue = flowValue;
+            physio.lumenValue = lumenValue;
+            physio.exerciseValue = exerciseValue;
             physio.readout = readout;
             physio.directionButton = directionBtn;
             physio.flow = flow;
@@ -395,6 +429,12 @@ namespace VesselExplorer.EditorTools
             var controllerGo2 = new GameObject("SceneInteraction");
             controllerGo2.transform.SetParent(root.transform);
             var controller = controllerGo2.AddComponent<SceneInteractionController>();
+            controller.experimentTab = experimentTab;
+            controller.controlsTab = controlsTab;
+            controller.settingsTab = settingsTab;
+            controller.experimentPage = experiment.gameObject;
+            controller.controlsPage = controls.gameObject;
+            controller.settingsPage = settings.gameObject;
             controller.environment = env;
             controller.stateToggle = stateBtn;
             controller.pauseToggle = pauseBtn;
@@ -404,55 +444,18 @@ namespace VesselExplorer.EditorTools
             controller.macroPhageDemo = demo;
             controller.infoBubble = bubble;
 
-            SceneBuilder.MakePanelGrabbable(panel, panelFace, 442f); // P1-2: 主面板可抓取拖动
-        }
-
-        /// <summary>P1-3 设置条: 全局音量 + 退出应用(独立小面板, 同样可抓取)。</summary>
-        static void BuildSettings(GameObject root)
-        {
-            var go = new GameObject("SettingsPanel");
-            go.transform.SetParent(root.transform);
-            var face = go.AddComponent<FaceCamera>();
-            face.followPosition = true;
-            face.offset = new Vector3(0.95f, -0.45f, 1.85f); // 主面板(0.95,0.05,1.9)下方
-            var canvas = go.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.WorldSpace;
-            go.AddComponent<TrackedDeviceGraphicRaycaster>();
-            var rect = go.GetComponent<RectTransform>();
-            rect.sizeDelta = new Vector2(420f, 170f);
-            rect.localScale = Vector3.one * 0.0019f;
-
-            var bg = new GameObject("Background", typeof(Image));
-            bg.transform.SetParent(go.transform, false);
-            bg.GetComponent<RectTransform>().sizeDelta = new Vector2(420f, 170f);
-            bg.GetComponent<Image>().color = new Color(0.06f, 0.09f, 0.14f, 0.92f);
-            UiStyler.StylePanelBackground(bg);
-
-            UiStyler.StyleTitle(CreateCanvasText(go.transform, "Title", "设置", 26f,
-                new Vector2(0f, 60f), new Vector2(300f, 40f)));
-            CreateCanvasText(go.transform, "VolumeLabel", "音量", 24f,
-                new Vector2(-140f, 8f), new Vector2(80f, 40f));
-            var slider = CreateCanvasSlider(go.transform, "VolumeSlider", new Vector2(35f, 8f), new Vector2(280f, 48f));
-            slider.minValue = 0f;
-            slider.maxValue = 1f;
-            var quit = CreateCanvasButton(go.transform, "QuitButton", "退出应用",
-                new Vector2(0f, -58f), new Vector2(240f, 48f));
-
-            SceneBuilder.MakePanelGrabbable(go, face, 102f);
-
-            var ctlGo = new GameObject("SettingsCtl");
-            ctlGo.transform.SetParent(root.transform);
-            var ctl = ctlGo.AddComponent<SettingsController>();
-            ctl.volumeSlider = slider;
-            ctl.quitButton = quit;
+            SceneBuilder.MakePanelGrabbable(panel, panelFace, 292f);
         }
 
         static Slider CreateLabeledSlider(Transform parent, string name, string label,
-            Vector2 pos, float min, float max, float value)
+            float y, float min, float max, float value, out TextMeshProUGUI valueText)
         {
-            CreateCanvasText(parent, name + "Label", label, 24f,
-                pos + new Vector2(-255f, 0f), new Vector2(170f, 46f));
-            var slider = CreateCanvasSlider(parent, name, pos, new Vector2(420f, 56f));
+            CreateCanvasText(parent, name + "Label", label, 26f,
+                new Vector2(-245f, y), new Vector2(130f, 52f));
+            var slider = CreateCanvasSlider(parent, name, new Vector2(12f, y), new Vector2(344f, 62f));
+            valueText = CreateCanvasText(parent, name + "Value", "", 25f,
+                new Vector2(254f, y), new Vector2(110f, 52f));
+            UiStyler.StyleTitle(valueText);
             slider.minValue = min;
             slider.maxValue = max;
             slider.value = value;
@@ -481,11 +484,11 @@ namespace VesselExplorer.EditorTools
             var fillArea = new GameObject("Fill Area", typeof(RectTransform));
             fillArea.transform.SetParent(root.transform, false);
             var frt = fillArea.GetComponent<RectTransform>();
-            frt.anchorMin = new Vector2(0f, 0.15f);
-            frt.anchorMax = new Vector2(1f, 0.85f);
+            frt.anchorMin = new Vector2(0f, 0.30f);
+            frt.anchorMax = new Vector2(1f, 0.70f);
             frt.pivot = new Vector2(0f, 0.5f);
-            frt.offsetMin = new Vector2(10f, 0f);
-            frt.offsetMax = new Vector2(-10f, 0f);
+            frt.offsetMin = new Vector2(18f, 0f);
+            frt.offsetMax = new Vector2(-18f, 0f);
             var fill = new GameObject("Fill", typeof(Image));
             fill.transform.SetParent(fillArea.transform, false);
             var flrt = fill.GetComponent<RectTransform>();
@@ -502,17 +505,16 @@ namespace VesselExplorer.EditorTools
             var hart = handleArea.GetComponent<RectTransform>();
             hart.anchorMin = Vector2.zero;
             hart.anchorMax = Vector2.one;
-            hart.offsetMin = new Vector2(10f, 0f);
-            hart.offsetMax = new Vector2(-10f, 0f);
+            hart.offsetMin = new Vector2(18f, 0f);
+            hart.offsetMax = new Vector2(-18f, 0f);
             var handle = new GameObject("Handle", typeof(Image));
             handle.transform.SetParent(handleArea.transform, false);
             var hrt = handle.GetComponent<RectTransform>();
             hrt.anchorMin = new Vector2(0f, 0f);
             hrt.anchorMax = new Vector2(0f, 1f);
             hrt.pivot = new Vector2(0.5f, 0.5f);
-            hrt.sizeDelta = new Vector2(32f, 0f); // 垂直拉伸: 高度=父级, 不翻倍
-            hrt.offsetMin = Vector2.zero;
-            hrt.offsetMax = new Vector2(32f, 0f);
+            hrt.sizeDelta = new Vector2(36f, 0f);
+            hrt.anchoredPosition = Vector2.zero; // Centre the thumb on its value at both ends.
             var himg = handle.GetComponent<Image>();
             himg.color = Color.white;
             himg.raycastTarget = false; // 不挡射线
@@ -531,13 +533,13 @@ namespace VesselExplorer.EditorTools
             bubble.transform.SetParent(root.transform);
             var bubbleFace = bubble.AddComponent<FaceCamera>();
             bubbleFace.followPosition = true;
-            bubbleFace.offset = new Vector3(0.55f, 0.0f, 1.5f); // 右前跟随
+            bubbleFace.offset = new Vector3(0f, -0.315f, 1.05f); // Keep the upper controls clear.
             var canvas = bubble.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;
             bubble.AddComponent<TrackedDeviceGraphicRaycaster>();
             var rect = bubble.GetComponent<RectTransform>();
             rect.sizeDelta = new Vector2(640f, 460f);
-            rect.localScale = Vector3.one * 0.003f;
+            rect.localScale = Vector3.one * 0.00112f;
 
             var bg = new GameObject("Background", typeof(Image));
             bg.transform.SetParent(bubble.transform, false);
@@ -573,6 +575,7 @@ namespace VesselExplorer.EditorTools
             go.transform.SetParent(parent, false);
             var tmp = go.GetComponent<TextMeshProUGUI>();
             tmp.font = SceneBuilder.SharedCjkFont();
+            tmp.raycastTarget = false;
             tmp.text = text;
             tmp.fontSize = fontSize;
             tmp.color = Color.white;
@@ -690,18 +693,20 @@ namespace VesselExplorer.EditorTools
             questGo.transform.SetParent(root.transform);
             var questFace = questGo.AddComponent<FaceCamera>();
             questFace.followPosition = true;
-            questFace.offset = new Vector3(-0.85f, 0.1f, 1.8f); // 左前方 1.8m
+            questFace.dock = FaceCamera.Dock.UpperLeft;
+            questFace.offset = new Vector3(-0.46f, 0.41f, 0.82f);
+            questFace.refaceAngleDegrees = 50f;
             var qCanvas = questGo.AddComponent<Canvas>();
             qCanvas.renderMode = RenderMode.WorldSpace;
             var qRect = questGo.GetComponent<RectTransform>();
             qRect.sizeDelta = new Vector2(640f, 380f);
-            qRect.localScale = Vector3.one * 0.0016f;
+            qRect.localScale = Vector3.one * 0.00077f;
             var qBg = new GameObject("Background", typeof(Image));
             qBg.transform.SetParent(questGo.transform, false);
             qBg.GetComponent<RectTransform>().sizeDelta = new Vector2(640f, 380f);
             qBg.GetComponent<Image>().color = new Color(0.04f, 0.10f, 0.08f, 0.9f);
             UiStyler.StylePanelBackground(qBg);
-            UiStyler.StyleTitle(CreateCanvasText(questGo.transform, "Title", "任务进度 · Quests", 30f,
+            UiStyler.StyleTitle(CreateCanvasText(questGo.transform, "Title", "任务进度", 30f,
                 new Vector2(0f, 148f), new Vector2(560f, 48f)));
             var rows = new TextMeshProUGUI[5];
             for (int i = 0; i < 5; i++)

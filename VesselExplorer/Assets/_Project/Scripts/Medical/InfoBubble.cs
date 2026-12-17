@@ -26,10 +26,17 @@ namespace VesselExplorer.Medical
         void Awake()
         {
             if (CloseButton != null) CloseButton.onClick.AddListener(Hide);
+            // Automatic timeout hides the canvas. Keep listening for the next selection.
+            EventBus.Subscribe<MedicalObjectSelected>(OnSelected);
         }
 
-        void OnEnable() => EventBus.Subscribe<MedicalObjectSelected>(OnSelected);
-        void OnDisable() => EventBus.Unsubscribe<MedicalObjectSelected>(OnSelected);
+        void OnDestroy() => EventBus.Unsubscribe<MedicalObjectSelected>(OnSelected);
+
+        void OnEnable()
+        {
+            if (Title != null && !string.IsNullOrEmpty(Title.text))
+                _hideAt = Time.time + showDuration;
+        }
 
         void OnSelected(MedicalObjectSelected evt)
         {

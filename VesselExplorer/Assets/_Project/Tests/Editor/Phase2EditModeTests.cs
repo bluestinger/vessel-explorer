@@ -3,6 +3,7 @@ using UnityEditor;
 using UnityEngine;
 using VesselExplorer.Data;
 using VesselExplorer.EditorTools;
+using VesselExplorer.Medical;
 using VesselExplorer.Simulation;
 
 namespace VesselExplorer.Tests
@@ -154,6 +155,42 @@ namespace VesselExplorer.Tests
             Assert.Greater(mesh.vertices.Length, 0);
             Assert.AreEqual(0, mesh.triangles.Length % 3);
             Assert.Greater(mesh.bounds.size.magnitude, 0f);
+        }
+
+        [Test]
+        public void SealedLining_AllEdgesHaveAnOppositeFaceAcrossUvSeams()
+        {
+            var mesh = Phase2Assets.BuildShellMesh(60f, 2.58f, 32, 72,
+                (t, a) => 1f - t * 0.1f + Mathf.Sin(a * 7f) * 0.025f, true, sealEnds: true);
+            try
+            {
+                var v = mesh.vertices;
+                var triangles = mesh.triangles;
+                var edges = new System.Collections.Generic.HashSet<(Vector3, Vector3)>();
+                for (int i = 0; i < triangles.Length; i += 3)
+                {
+                    var a = v[triangles[i]];
+                    var b = v[triangles[i + 1]];
+                    var c = v[triangles[i + 2]];
+                    Assert.Greater(Vector3.Cross(b - a, c - a).sqrMagnitude, 1e-10f);
+                    Assert.IsTrue(edges.Add((a, b)) && edges.Add((b, c)) && edges.Add((c, a)));
+                }
+                foreach (var (a, b) in edges)
+                    Assert.IsTrue(edges.Contains((b, a)), "Open or reversed edge");
+            }
+            finally { Object.DestroyImmediate(mesh); }
+        }
+
+        [TestCase(1.2f, 1.2f, 0f)]
+        [TestCase(1.2f, -0.5f, 1.5f)]
+        [TestCase(58f, 61f, -2f)]
+        [TestCase(-10f, -9f, 11f)]
+        [TestCase(65f, 64f, -6f)]
+        public void VesselLimits_KeepRigAndTrackedHeadInside(float origin, float head, float expected)
+        {
+            float delta = VesselContainment.AxialCorrection(origin, head, 1f, 59f);
+            Assert.AreEqual(expected, delta, 0.0001f);
+            Assert.AreEqual(0f, VesselContainment.AxialCorrection(origin + delta, head + delta, 1f, 59f), 0.0001f);
         }
 
         [Test]

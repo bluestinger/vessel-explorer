@@ -1,0 +1,271 @@
+using Unity.XR.CoreUtils;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
+using UnityEngine.XR.Interaction.Toolkit.Inputs.Readers;
+using UnityEngine.XR.Interaction.Toolkit.Interactables;
+using UnityEngine.XR.Interaction.Toolkit.Interactors;
+
+namespace VesselExplorer.Core
+{
+    /// <summary>Keep simulated grips in view when the emulator supplies no usable hand position.</summary>
+    [DefaultExecutionOrder(-120)] // Before XRI's interaction manager (-105).
+    [RequireComponent(typeof(XROrigin))]
+    public sealed class EmulatorControllerView : MonoBehaviour
+    {
+#if UNITY_ANDROID && !UNITY_EDITOR
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void Register()
+        {
+            if (!IsEmulator()) return;
+            SceneManager.sceneLoaded -= Install;
+            SceneManager.sceneLoaded += Install;
+        }
+
+        static bool IsEmulator()
+        {
+            try
+            {
+                using var build = new AndroidJavaClass("android.os.Build");
+                string hardware = build.GetStatic<string>("HARDWARE") ?? "";
+                string fingerprint = build.GetStatic<string>("FINGERPRINT") ?? "";
+                if (hardware == "ranchu" || hardware == "goldfish" ||
+                    fingerprint.Contains("pico_spaceos_emulator")) return true;
+                // The launcher only sends this to the verified Pico_Emulator_6_3 AVD.
+                using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
+                using var activity = player.GetStatic<AndroidJavaObject>("currentActivity");
+                using var intent = activity.Call<AndroidJavaObject>("getIntent");
+                return intent.Call<bool>("getBooleanExtra", "vessel.emulatorControllers", false);
+            }
+            catch (System.Exception ex)
+            {
+                Debug.LogWarning("[HandView] Cannot identify emulator. Keeping native tracking. " + ex.Message);
+                return false;
+            }
+        }
+
+        static void Install(Scene scene, LoadSceneMode mode)
+        {
+            if (scene.name != SceneNames.MedicalLab && scene.name != SceneNames.VesselMicroWorld) return;
+            var rig = FindFirstObjectByType<XROrigin>();
+            if (rig != null && !rig.TryGetComponent<EmulatorControllerView>(out _))
+                rig.gameObject.AddComponent<EmulatorControllerView>();
+        }
+#endif
+
+        Camera _camera;
+        Transform _space;
+        Grip _left, _right;
+        CubeInput _leftInput, _rightInput;
+        float _reportAt;
+
+        sealed class Grip
+        {
+            public readonly Transform hand, shift, model;
+            public readonly string side;
+            public readonly float viewportX;
+            readonly Transform _standby;
+            readonly MeshRenderer[] _meshes;
+            readonly MaterialPropertyBlock _tint = new MaterialPropertyBlock();
+
+            public Grip(Transform space, string side, float x)
+            {
+                this.side = side;
+                viewportX = x;
+                hand = space.Find(side + " Controller");
+                if (hand == null)
+                {
+                    Debug.LogWarning("[HandView] Missing " + side + " Controller");
+                    return;
+                }
+                // The pose driver keeps writing the original local pose. Translate the whole
+                // grip, including the model, near/far ray, teleport ray and poke interactor.
+                shift = new GameObject(side + " Grip Offset").transform;
+                shift.SetParent(space, false);
+                hand.SetParent(shift, false);
+                model = hand.Find(side + " Controller Visual");
+                if (model == null) return;
+                _meshes = model.GetComponentsInChildren<MeshRenderer>(true);
+                _standby = new GameObject(side + " Standby").transform;
+                _standby.SetParent(shift, false);
+            }
+
+            // XRInputModalityManager disables the controller root when tracking is lost.
+            // Move just the visual, leaving all input, colliders and rays disabled.
+            public void ShowStandby(bool standby, Quaternion orientation)
+            {
+                if (model == null || hand == null || _standby == null) return;
+                if (standby)
+                {
+                    _standby.localPosition = hand.localPosition;
+                    _standby.rotation = orientation;
+                }
+                Transform parent = standby ? _standby : hand;
+                if (model.parent == parent) return;
+                model.SetParent(parent, false);
+                _tint.SetColor("_BaseColor", new Color32(116, 144, 158, 255));
+                foreach (var mesh in _meshes)
+                    if (mesh != null) mesh.SetPropertyBlock(standby ? _tint : null);
+            }
+        }
+
+        void Start()
+        {
+            var rig = GetComponent<XROrigin>();
+            _camera = rig.Camera;
+            _space = rig.CameraFloorOffsetObject.transform;
+            _left = new Grip(_space, "Left", 0.23f);
+            _right = new Grip(_space, "Right", 0.77f);
+            var cube = GameObject.Find("InteractableCube")?.GetComponent<XRGrabInteractable>();
+            if (cube != null)
+            {
+                _leftInput = CubeInput.Install(_left.hand, cube, false);
+                _rightInput = CubeInput.Install(_right.hand, cube, true);
+                var hint = GameObject.Find("TaskPanel")?.transform.Find("GripHint")?.GetComponent<TMPro.TMP_Text>();
+                if (hint != null) hint.text = "选中入口，方块也可用扳机抓取";
+            }
+            _reportAt = Time.unscaledTime + 2f;
+            UpdateGrips();
+        }
+
+        void OnEnable() => Application.onBeforeRender += UpdateGrips;
+
+        void OnDisable()
+        {
+            Application.onBeforeRender -= UpdateGrips;
+            _leftInput?.Reset();
+            _rightInput?.Reset();
+            if (_left?.shift != null) _left.shift.localPosition = Vector3.zero;
+            if (_right?.shift != null) _right.shift.localPosition = Vector3.zero;
+            if (gameObject.activeInHierarchy && gameObject.scene.isLoaded)
+            {
+                _left?.ShowStandby(false, Quaternion.identity);
+                _right?.ShowStandby(false, Quaternion.identity);
+            }
+        }
+
+        void Update()
+        {
+            UpdateGrips();
+            PollCubeInputs();
+        }
+
+        void PollCubeInputs()
+        {
+            _leftInput?.Poll();
+            _rightInput?.Poll();
+        }
+
+        // Keep selection in XRI so the grab transformer, haptics and release physics
+        // stay identical to a hardware grip. The extra input is scoped to the lab cube.
+        sealed class CubeInput : IXRInputButtonReader
+        {
+            readonly NearFarInteractor _ray;
+            readonly XRGrabInteractable _cube;
+            readonly bool _right;
+            readonly XRInputButtonReader _native;
+            bool _pressed, _held, _released, _wasDown;
+
+            CubeInput(NearFarInteractor ray, XRGrabInteractable cube, bool right)
+            {
+                _ray = ray;
+                _cube = cube;
+                _right = right;
+                _native = ray.selectInput;
+            }
+
+            public static CubeInput Install(Transform hand, XRGrabInteractable cube, bool right)
+            {
+                var ray = hand?.GetComponentInChildren<NearFarInteractor>(true);
+                if (ray == null || ray.selectInput.bypass != null) return null;
+                return new CubeInput(ray, cube, right);
+            }
+
+            public void Reset()
+            {
+                if (_native.bypass == this) _native.bypass = null;
+                _pressed = _held = _released = _wasDown = false;
+            }
+
+            public void Poll()
+            {
+                if (_ray == null || !_ray.isActiveAndEnabled || _cube == null)
+                {
+                    Reset();
+                    return;
+                }
+                if (_native.bypass == null) _native.bypass = this;
+                if (_native.bypass != this) return;
+                var keyboard = Keyboard.current;
+                bool key = keyboard != null && (_right
+                    ? keyboard.oKey.isPressed || keyboard.uKey.isPressed
+                    : keyboard.eKey.isPressed || keyboard.qKey.isPressed);
+                bool trigger = _ray.uiPressInput.ReadIsPerformed() || _ray.uiPressInput.ReadValue() >= 0.55f;
+                // Some runtimes expose only the analog grip. Read its original action
+                // directly, so the synthetic value never latches itself.
+                bool grip = (_native.inputActionReferenceValue?.action?.ReadValue<float>() ?? 0f) >= 0.55f;
+                bool down = key || grip || trigger;
+                bool hover = _ray.IsHovering(_cube);
+                if (down && !_wasDown)
+                    Debug.Log($"[LabCube] side={(_right ? "R" : "L")} hover={hover} key={key} grip={grip} trigger={trigger}");
+                // A press that started on a slider must not turn into a grab when
+                // the beam crosses the cube. Once grabbed, keep holding off target.
+                _pressed = down && !_wasDown && hover && !_ray.hasSelection && !_cube.isSelected;
+                _released = _held && !down;
+                _held = _pressed || (_held && down && _ray.IsSelecting(_cube));
+                _wasDown = down;
+            }
+
+            // XRInputButtonReader suppresses recursive bypasses while reading the
+            // original action, so other interactables retain native grip behavior.
+            public bool ReadIsPerformed() => _held || _native.ReadIsPerformed();
+            public bool ReadWasPerformedThisFrame() => _pressed || _native.ReadWasPerformedThisFrame();
+            public bool ReadWasCompletedThisFrame() =>
+                !_held && !_native.ReadIsPerformed() && (_released || _native.ReadWasCompletedThisFrame());
+            public float ReadValue() => _held ? 1f : _native.ReadValue();
+            public bool TryReadValue(out float value)
+            {
+                if (!_held) return _native.TryReadValue(out value);
+                value = 1f;
+                return true;
+            }
+        }
+
+        void UpdateGrips()
+        {
+            if (_camera == null || _space == null) return;
+            bool report = Time.unscaledTime >= _reportAt;
+            bool overlap = _left.hand != null && _right.hand != null &&
+                           _left.hand.gameObject.activeInHierarchy && _right.hand.gameObject.activeInHierarchy &&
+                           (_left.hand.localPosition - _right.hand.localPosition).sqrMagnitude < 0.0025f;
+            Place(_left, overlap, report);
+            Place(_right, overlap, report);
+            if (report) _reportAt = float.PositiveInfinity;
+        }
+
+        void Place(Grip grip, bool overlap, bool report)
+        {
+            if (grip.hand == null || grip.shift == null) return;
+            var raw = _space.TransformPoint(grip.hand.localPosition);
+            var view = _camera.WorldToViewportPoint(raw);
+            bool tracked = grip.hand.gameObject.activeInHierarchy;
+            bool visible = tracked && !overlap && view.z >= 0.23f && view.z <= 1.2f &&
+                           view.x >= 0.12f && view.x <= 0.88f &&
+                           view.y >= 0.15f && view.y <= 0.85f;
+            if (visible)
+                grip.shift.localPosition = Vector3.zero;
+            else
+            {
+                var target = _camera.ViewportToWorldPoint(new Vector3(grip.viewportX, 0.225f, 0.54f));
+                grip.shift.localPosition = _space.InverseTransformPoint(target) - grip.hand.localPosition;
+            }
+
+            grip.ShowStandby(!tracked, _camera.transform.rotation);
+            if (report)
+            {
+                var screen = _camera.WorldToViewportPoint(grip.hand.position);
+                Debug.Log($"[HandView] {grip.side} raw={view:F2} shown={screen:F2} adjusted={!visible} active={tracked} model={grip.model != null && grip.model.gameObject.activeInHierarchy}");
+            }
+        }
+    }
+}

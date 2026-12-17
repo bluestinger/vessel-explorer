@@ -10,6 +10,7 @@ namespace VesselExplorer.Core
     public class SettingsController : MonoBehaviour
     {
         public Slider volumeSlider;
+        public TMPro.TextMeshProUGUI volumeValue;
         public Button quitButton;
 
         void Start()
@@ -18,14 +19,21 @@ namespace VesselExplorer.Core
             if (volumeSlider != null)
             {
                 volumeSlider.SetValueWithoutNotify(SaveStore.Volume);
+                ShowVolume(volumeSlider.value);
                 volumeSlider.onValueChanged.AddListener(v =>
                 {
+                    ShowVolume(v);
                     AudioListener.volume = v;
                     SaveStore.SaveVolume(v);
                 });
             }
             if (quitButton != null)
                 quitButton.onClick.AddListener(Application.Quit);
+        }
+
+        void ShowVolume(float value)
+        {
+            if (volumeValue != null) volumeValue.text = $"{value * 100f:F0}%";
         }
     }
 }

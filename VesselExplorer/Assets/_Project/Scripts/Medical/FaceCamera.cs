@@ -11,13 +11,18 @@ namespace VesselExplorer.Medical
     ///   两次回正之间面板世界朝向固定, 射线落点与手柄转角保持 1:1 —— 逐帧跟头转时
     ///   转头会"偷走"射线位移, 表现为拖滑杆时手柄转很多、滑块走很少。
     /// </summary>
+    [DefaultExecutionOrder(200)] // After vessel containment has corrected the tracked pose.
     public class FaceCamera : MonoBehaviour
     {
+        public enum Dock { Free, UpperLeft, UpperRight }
+        public Dock dock;
+        public BoxCollider followFloor; // Optional clearance for a following world-space canvas.
         public bool followPosition = false;
         public Vector3 offset = new Vector3(0f, 0f, 1.8f); // 相机朝向坐标系下的偏移(x右, y上, z前)
         public float refaceAngleDegrees = 25f;             // 朝向死区(度); 0 = 每帧连续面向(旧行为)
 
         Transform _camera;
+        Camera _view;
         float _anchorYaw;
         bool _anchored;
 
@@ -30,6 +35,7 @@ namespace VesselExplorer.Medical
                 var cam = Camera.main;
                 if (cam == null) return;
                 _camera = cam.transform;
+                _view = cam;
                 Debug.Log($"[FaceCam] camera resolved: {name} → {_camera.name} (follow={followPosition})");
             }
             // 跟随面板: 复制相机 yaw(面板始终在人前方, 已验证);
@@ -58,11 +64,41 @@ namespace VesselExplorer.Medical
             return Mathf.Atan2(-toCam.x, -toCam.z) * Mathf.Rad2Deg;
         }
 
+        // Fit the two corners to the visible frustum. Use one width for both
+        // panels and align their top edges. Only yaw recentres, so looking up
+        // at a slider doesn't move the panel out of reach.
+        public static Vector3 CornerOffset(Dock corner, float depth, Vector2 size,
+            float verticalFov, float aspect, out float scale)
+        {
+            float halfY = Mathf.Tan(verticalFov * 0.5f * Mathf.Deg2Rad);
+            float outer = Mathf.Min(0.86f, halfY * aspect * 0.90f);
+            float top = Mathf.Min(0.68f, halfY * 0.88f);
+            float width = Mathf.Min(0.60f, Mathf.Min(outer * 0.72f, top * 1.12f));
+            scale = width * depth / size.x;
+            float x = (outer - width * 0.5f) * depth;
+            return new Vector3(corner == Dock.UpperLeft ? -x : x, top * depth - size.y * scale * 0.5f, depth);
+        }
+
         void Apply(float yaw)
         {
             var q = Quaternion.Euler(0f, yaw, 0f);
             if (followPosition)
-                transform.position = _camera.position + q * offset;
+            {
+                var local = offset;
+                if (dock != Dock.Free && transform is RectTransform rect)
+                {
+                    local = CornerOffset(dock, offset.z, rect.rect.size, _view.fieldOfView, _view.aspect, out var scale);
+                    var desired = Vector3.one * scale;
+                    if (rect.localScale != desired) rect.localScale = desired;
+                }
+                var target = _camera.position + q * local;
+                if (followFloor != null && transform is RectTransform canvas)
+                {
+                    float bottom = canvas.rect.height * canvas.pivot.y * canvas.lossyScale.y;
+                    target.y = Mathf.Max(target.y, followFloor.bounds.max.y + bottom + 0.12f);
+                }
+                transform.position = target;
+            }
             transform.rotation = q;
         }
     }

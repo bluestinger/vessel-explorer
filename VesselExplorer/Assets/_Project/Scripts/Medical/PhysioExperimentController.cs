@@ -21,6 +21,9 @@ namespace VesselExplorer.Medical
         public Slider lumenSlider;
         public Slider exerciseSlider;
         public TextMeshProUGUI readout;
+        public TextMeshProUGUI flowValue;
+        public TextMeshProUGUI lumenValue;
+        public TextMeshProUGUI exerciseValue;
         public Button directionButton;
         public BloodFlowController flow;
         public ShearStressVisualizer wss;
@@ -28,7 +31,7 @@ namespace VesselExplorer.Medical
         public Transform[] lumenScaledTransforms;
 
         PhysioModelParams _parameters;
-        bool _trialPublished;
+        bool _aboveThreshold;
 
         void Start()
         {
@@ -36,7 +39,11 @@ namespace VesselExplorer.Medical
 
             if (flowSpeedSlider != null) flowSpeedSlider.onValueChanged.AddListener(_ => Apply());
             if (lumenSlider != null) lumenSlider.onValueChanged.AddListener(_ => Apply());
-            if (exerciseSlider != null) exerciseSlider.onValueChanged.AddListener(_ => Apply());
+            if (exerciseSlider != null)
+            {
+                _aboveThreshold = exerciseSlider.value >= 0.5f;
+                exerciseSlider.onValueChanged.AddListener(OnExerciseChanged);
+            }
             if (directionButton != null)
                 directionButton.onClick.AddListener(() => flow?.SetDirection(!flow.IsReversed));
             // 状态切换(正常/病变)会改状态速度与斑块 → 读数与热力图需同步刷新。
@@ -44,14 +51,19 @@ namespace VesselExplorer.Medical
             Apply();
         }
 
+        void OnExerciseChanged(float value)
+        {
+            bool crossed = value >= 0.5f && !_aboveThreshold;
+            _aboveThreshold = value >= 0.5f;
+            Apply();
+            // An early trial must not consume the final quest. Re-arm below 50%.
+            if (crossed)
+                EventBus.Publish(new ExerciseTrialCompleted());
+        }
+
         public void Apply()
         {
             var exercise = exerciseSlider != null ? exerciseSlider.value : 0f;
-            if (exercise >= 0.5f && !_trialPublished)
-            {
-                _trialPublished = true;
-                EventBus.Publish(new ExerciseTrialCompleted());
-            }
             var state = NeuroCardioModel.Compute(exercise, _parameters);
             var sliderFlow = flowSpeedSlider != null ? flowSpeedSlider.value : 1f;
             var lumen = lumenSlider != null ? lumenSlider.value : 1f;
@@ -65,13 +77,16 @@ namespace VesselExplorer.Medical
             heart?.SetHeartRate(state.HeartRate);
             ApplyLumenScale(lumen);
 
+            if (flowValue != null) flowValue.text = $"×{sliderFlow:F2}";
+            if (lumenValue != null) lumenValue.text = $"×{lumen:F2}";
+            if (exerciseValue != null) exerciseValue.text = $"{exercise * 100f:F0}%";
             if (readout != null)
             {
                 var speed = flow != null ? flow.EffectiveSpeed : 1f;
                 readout.text =
-                    $"心率 {state.HeartRate:F0} bpm   交感 {state.Sympathetic:P0}   副交感 {state.Parasympathetic:P0}\n" +
-                    $"血流速度 ×{speed:F2}   剪切应力热力图: 浅色=低 → 黄红=高\n" +
-                    $"(教学演示参数, 非真实生理预测)";
+                    $"心率 <color=#62E8D0>{state.HeartRate:F0} bpm</color>     流速 <color=#62E8D0>×{speed:F2}</color>\n" +
+                    $"交感 {state.Sympathetic:P0}     副交感 {state.Parasympathetic:P0}     教学模型\n" +
+                    "剪切应力   <color=#E68493>低</color>   →   <color=#FFCC68>中</color>   →   <color=#FF7768>高</color>";
             }
         }
 

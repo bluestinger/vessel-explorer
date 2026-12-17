@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1980" height="685" viewBox="0 0 1980 685" role="img" aria-labelledby="heading desc" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif">
+  <title id="heading">血管微观世界面板位置及操作示意</title>
+  <desc id="desc">任务进度在左上角，右上角的主面板有生理实验、场景控制、设置三页。这里展示正常状态下运动刺激为百分之二十五的读数。</desc>
+  <defs>
+    <radialGradient id="tunnel"><stop stop-color="#260c19"/><stop offset="0.65" stop-color="#541729"/><stop offset="1" stop-color="#842c35"/></radialGradient>
+    <radialGradient id="cell"><stop stop-color="#8b1828"/><stop offset=".68" stop-color="#ec5551"/><stop offset="1" stop-color="#b52637"/></radialGradient>
+    <g id="rbc"><ellipse cy="9" rx="84" ry="42" fill="#7e1424"/><ellipse rx="84" ry="42" fill="url(#cell)"/></g>
+    <g id="track"><rect width="344" height="62" rx="7" fill="#1a394c"/><rect x="18" y="28" width="308" height="7" fill="#466779"/></g>
+    <g id="knob"><rect x="-18" width="36" height="62" rx="6" fill="#eef8ff"/></g>
+  </defs>
+  <rect width="1980" height="685" rx="26" fill="url(#tunnel)"/>
+  <g stroke="#da5756" fill="none" stroke-opacity=".19" stroke-width="4">
+    <ellipse cx="990" cy="340" rx="245" ry="213"/>
+    <ellipse cx="990" cy="340" rx="221" ry="184"/>
+    <ellipse cx="990" cy="340" rx="156" ry="128"/>
+    <ellipse cx="990" cy="340" rx="98" ry="81"/>
+    <ellipse cx="990" cy="340" rx="62" ry="50"/>
+    <path d="M770 0Q756 144 953 310M710 685Q710 510 938 369M1230 685Q1260 536 1030 375M1150 0Q1235 140 1042 300"/>
+  </g>
+  <g>
+    <use href="#rbc" transform="translate(871 233) rotate(30) scale(.72)"/>
+    <use href="#rbc" transform="translate(1083 187) rotate(-18) scale(.39)"/>
+    <use href="#rbc" transform="translate(1025 284) rotate(20) scale(.20)"/>
+    <use href="#rbc" transform="translate(914 405) rotate(-25) scale(.41)"/>
+    <use href="#rbc" transform="translate(1111 488) rotate(-32) scale(1.04)"/>
+    <use href="#rbc" transform="translate(803 576) rotate(12) scale(.8)"/>
+  </g>
+  <g transform="translate(46 71) scale(1.0625)" text-anchor="middle">
+    <circle cx="320" cy="-20" r="13" fill="#47e2ed"/>
+    <rect width="640" height="380" rx="24" fill="#0c2030" stroke="#3a797d" stroke-width="2"/>
+    <text text-anchor="start" x="40" y="55" fill="#eef8ff" font-size="30" font-weight="600">任务进度</text>
+    <rect x="40" y="70" width="560" height="5" rx="2" fill="#345768"/>
+    <g text-anchor="start" font-size="25" fill="#b9cfdc">
+      <text x="40" y="106" fill="#ffcf70">当前　找到动脉粥样硬化斑块</text>
+      <text x="40" y="152">02　抓住 LDL 颗粒观察</text>
+      <text x="40" y="198">03　发现 PCSK9 与 LDL 受体的关系</text>
+      <text x="40" y="244">04　运行吞噬演示，观察泡沫细胞</text>
+      <text x="40" y="290">05　完成运动生理实验</text>
+    </g>
+    <text x="320" y="346" fill="#ffffff" font-size="24">任务进度　0 / 5</text>
+  </g>
+  <g transform="translate(1254 71)" fill="#fff" font-size="26">
+    <circle cx="340" cy="-22" r="13" fill="#47e2ed"/>
+    <rect width="680" height="540" rx="24" fill="#0c2030" stroke="#365079" stroke-width="2"/>
+    <rect x="24" y="36" width="6" height="29" fill="#62e8d0"/>
+    <text x="46" y="61" fill="#eef8ff" font-size="33" font-weight="600">血管微观世界</text>
+    <g text-anchor="middle">
+      <rect x="456" y="23" width="192" height="54" rx="12" fill="#244e65"/>
+      <text x="552" y="60">返回实验室</text>
+      <g font-size="28">
+        <rect x="32" y="93" width="196" height="58" rx="12" fill="#0f7475"/>
+        <rect x="242" y="93" width="196" height="58" rx="12" fill="#1d3c50"/>
+        <rect x="452" y="93" width="196" height="58" rx="12" fill="#1d3c50"/>
+        <text x="130" y="133">生理实验</text><text x="340" y="133">场景控制</text><text x="550" y="133">设置</text>
+      </g>
+      <text x="95" y="213">血流速度</text><text x="95" y="294">血管截面</text><text x="95" y="375">运动刺激</text>
+      <g fill="#8cd9ff"><text x="594" y="213">×1.00</text><text x="594" y="294">×1.00</text><text x="594" y="375">25%</text></g>
+      <g transform="translate(180 172)" fill="#62e8d0">
+        <use href="#track"/><rect x="18" y="25" width="88" height="11"/><use href="#knob" x="106"/>
+        <use href="#track" y="81"/><rect x="18" y="106" width="154" height="11"/><use href="#knob" x="172" y="81"/>
+        <use href="#track" y="162"/><rect x="18" y="187" width="77" height="11"/><use href="#knob" x="95" y="162"/>
+      </g>
+      <rect x="37" y="404" width="606" height="2" fill="#345768"/>
+      <g font-size="22" fill="#eef8ff">
+        <text x="340" y="436">心率 <tspan fill="#62e8d0">85 bpm</tspan>　　流速 <tspan fill="#62e8d0">×1.20</tspan></text>
+        <text x="340" y="466">交感 25%　　副交感 75%　　教学模型</text>
+        <text x="340" y="496">剪切应力　<tspan fill="#e68493">低</tspan>　→　<tspan fill="#ffcc68">中</tspan>　→　<tspan fill="#ff7768">高</tspan></text>
+      </g>
+    </g>
+  </g>
+</svg>

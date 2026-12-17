@@ -25,8 +25,7 @@ namespace VesselExplorer.Gameplay
 
         public Binding[] bindings;
 
-        readonly Dictionary<InputDevice, List<ButtonControl>> _xrButtons =
-            new Dictionary<InputDevice, List<ButtonControl>>();
+        readonly Dictionary<(InputDevice, string), ButtonControl> _xrButtons = new();
 
         void Update()
         {
@@ -57,14 +56,13 @@ namespace VesselExplorer.Gameplay
             foreach (var device in InputSystem.devices)
             {
                 if (!(device is XRController) || !device.added) continue;
-                if (!_xrButtons.TryGetValue(device, out var cached))
+                var key = (device, controlName);
+                if (!_xrButtons.TryGetValue(key, out var button))
                 {
-                    cached = new List<ButtonControl>();
-                    if (device[controlName] is ButtonControl bc) cached.Add(bc);
-                    _xrButtons[device] = cached;
+                    button = device.TryGetChildControl<ButtonControl>(controlName);
+                    _xrButtons[key] = button;
                 }
-                foreach (var button in cached)
-                    if (button != null && button.wasPressedThisFrame) return true;
+                if (button != null && button.wasPressedThisFrame) return true;
             }
             return false;
         }

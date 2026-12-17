@@ -90,10 +90,15 @@ namespace VesselExplorer.EditorTools
         {
             var path = $"{k_MaterialsRoot}/{name}.mat";
             if (AssetDatabase.LoadAssetAtPath<Material>(path) != null) return;
-            var shader = Shader.Find("Universal Render Pipeline/Lit");
-            if (shader == null) throw new InvalidOperationException("URP Lit shader not found");
-            var mat = new Material(shader) { color = color };
-            mat.SetFloat("_Smoothness", smoothness);
+            bool room = name == "Floor" || name == "Wall";
+            var shader = Shader.Find(room ? "Custom/LabSurface" : "Universal Render Pipeline/Lit");
+            if (shader == null) throw new InvalidOperationException("Missing shader for " + name);
+            var mat = new Material(shader);
+            if (!room)
+            {
+                mat.color = color;
+                mat.SetFloat("_Smoothness", smoothness);
+            }
             AssetDatabase.CreateAsset(mat, path);
         }
 
@@ -366,7 +371,13 @@ namespace VesselExplorer.EditorTools
             floor.name = "LabFloor";
             floor.transform.localScale = new Vector3(5f, 1f, 5f);
             floor.GetComponent<Renderer>().sharedMaterial = LoadMat("Floor");
+            // Keep a single solid collider for both the XR controller and teleport rays.
+            UnityEngine.Object.DestroyImmediate(floor.GetComponent<MeshCollider>());
+            var slab = floor.AddComponent<BoxCollider>();
+            slab.size = new Vector3(10f, 0.5f, 10f);
+            slab.center = new Vector3(0f, -0.25f, 0f);
             floor.AddComponent<TeleportationArea>();
+            floor.AddComponent<LabEyeHeight>();
 
             BuildWall("WallNorth", new Vector3(0f, 1.5f, 25f), new Vector3(50f, 3f, 0.4f));
             BuildWall("WallSouth", new Vector3(0f, 1.5f, -25f), new Vector3(50f, 3f, 0.4f));
@@ -379,7 +390,7 @@ namespace VesselExplorer.EditorTools
             // XR rig from Starter Assets + XRI 3 locomotion stack.
             InstantiateXrRig(Vector3.zero);
 
-            BuildTaskPanel();
+            BuildTaskPanel(slab);
 
             // Phase 2 entrance: portal into the vessel micro world.
             BuildArteryEntrance();
@@ -389,15 +400,21 @@ namespace VesselExplorer.EditorTools
             if (cubePrefab == null)
                 throw new FileNotFoundException("InteractableCube prefab missing — build prefab first.");
             var cube = (GameObject)PrefabUtility.InstantiatePrefab(cubePrefab);
-            cube.transform.position = new Vector3(0f, 1.2f, 1.5f);
+            // Leave the controls unobstructed. Physics starts on the first deliberate release.
+            cube.transform.position = new Vector3(0.56f, 1.2f, 1.5f);
+            var cubeBody = cube.GetComponent<Rigidbody>();
+            var cubeGrab = cube.GetComponent<XRGrabInteractable>();
+            cubeBody.useGravity = false;
+            cubeGrab.forceGravityOnDetach = true;
+            PrefabUtility.RecordPrefabInstancePropertyModifications(cubeBody);
+            PrefabUtility.RecordPrefabInstancePropertyModifications(cubeGrab);
 
             // XR Interaction Simulator (sensitivity preset inside the helper).
             InstantiateInteractionSimulator();
 
             // P0 打磨: 后处理 + 音频 + 震动(共享 helper, VMW builder 同用)。
             EnsureScenePostProcessing();
-            var catalog = Phase2Assets.LoadAudioCatalog();
-            EnsureAudioAndHaptics(catalog, catalog != null ? catalog.labAmbience : null);
+            EnsureAudioAndHaptics(Phase2Assets.LoadAudioCatalog());
 
             EditorSceneManager.SaveScene(scene, k_ScenesRoot + "/MedicalLab.unity");
             Debug.Log("[Phase1] MedicalLab scene built.");
@@ -429,7 +446,8 @@ namespace VesselExplorer.EditorTools
         public static void MakePanelGrabbable(GameObject panel, FaceCamera face, float topOffsetPx)
         {
             var grab = panel.AddComponent<XRGrabInteractable>();
-            grab.movementType = XRGrabInteractable.MovementType.Instantaneous; // 无 Rigidbody 的可靠路径
+            grab.movementType = XRGrabInteractable.MovementType.Instantaneous;
+            PanelHandle.Configure(grab);
             grab.smoothPosition = true;
             grab.smoothPositionAmount = 8f;
             grab.tightenPosition = 0.4f;
@@ -446,10 +464,15 @@ namespace VesselExplorer.EditorTools
             ph.face = face;
         }
 
-        static void BuildTaskPanel()
+        static void BuildTaskPanel(BoxCollider floor)
         {
             var panel = new GameObject("TaskPanel");
             var panelFace = panel.AddComponent<FaceCamera>(); // 从任何角度都正面可读(否则背面镜像)
+            // Align after XR tracking resolves the eye height. PanelHandle stops following on grip.
+            panelFace.followPosition = true;
+            panelFace.followFloor = floor;
+            panelFace.offset = new Vector3(-0.5f, 0.12f, 2.5f);
+            panelFace.refaceAngleDegrees = 60f; // Keep the right-hand portal clear when looking at it.
 
             var canvas = panel.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;
@@ -458,8 +481,8 @@ namespace VesselExplorer.EditorTools
             rect.sizeDelta = new Vector2(600f, 300f);
             rect.localScale = Vector3.one * 0.003f; // 1.8m x 0.9m panel.
             // ⚠️ Canvas 会把 Transform 替换为 RectTransform(x/y 被重置)— 位置必须在 Canvas 之后设置。
-            panel.transform.position = new Vector3(0f, 1.6f, 2.5f);
-            panel.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+            panel.transform.position = Vector3.up * 1.6f + panelFace.offset;
+            panel.transform.rotation = Quaternion.identity;
 
             var bg = new GameObject("Background", typeof(Image));
             bg.transform.SetParent(panel.transform, false);
@@ -472,8 +495,9 @@ namespace VesselExplorer.EditorTools
             var tmp = body.GetComponent<TextMeshProUGUI>();
             tmp.font = LoadCjkFont();
             // P1-3 引导文案: 手柄键位 + 抓取把手。
-            tmp.text = "血管探险 · 操作指引\n\n① 扳机: 传送(指向地面) / 选中 / 点按钮\n② Grip: 抓取物体并旋转观察\n③ A/X 主面板 · B/Y 任务进度 · 摇杆下压 知识面板\n④ 面板顶部发光小球 = 抓取把手, 拖动可移动面板";
-            tmp.fontSize = 30f;
+            tmp.text = "血管探险 · 操作指引\n扳机  点击按钮或拖动滑杆\n握把  选中入口、抓取物体或传送\n抓住顶部小球移动面板，松手固定";
+            tmp.fontSize = 24f;
+            tmp.raycastTarget = false;
             tmp.color = Color.white;
             tmp.alignment = TextAlignmentOptions.Center;
             var bodyRect = body.GetComponent<RectTransform>();
@@ -498,6 +522,10 @@ namespace VesselExplorer.EditorTools
             ctl.quitButton = quitButton;
 
             MakePanelGrabbable(panel, panelFace, 172f);
+            var grab = panel.GetComponent<XRGrabInteractable>();
+            grab.useDynamicAttach = true; // Preserve the distance from the handle to the panel centre.
+            grab.trackRotation = false;   // FaceCamera owns yaw. The controller cannot tip the canvas.
+            grab.trackScale = false;
 
             var toggleGo = new GameObject("TaskPanelToggle");
             var toggle = toggleGo.AddComponent<TaskPanelToggle>();
@@ -527,21 +555,11 @@ namespace VesselExplorer.EditorTools
         }
 
         /// <summary>
-        /// P0-2/P0-5: 场景级环境音(2D 循环) + SfxPlayer(EventBus→SFX) + HapticsFeedback。
+        /// 仅在交互事件发生时播放音效并提供触觉反馈。场景空闲时不播放循环底噪。
         /// catalog 缺失时仅告警 — 音频管线整体可选。
         /// </summary>
-        public static void EnsureAudioAndHaptics(AudioCatalog catalog, AudioClip ambience)
+        public static void EnsureAudioAndHaptics(AudioCatalog catalog)
         {
-            if (ambience != null)
-            {
-                var amb = new GameObject("Ambience");
-                var src = amb.AddComponent<AudioSource>();
-                src.clip = ambience;
-                src.loop = true;
-                src.playOnAwake = true;
-                src.spatialBlend = 0f;
-                src.volume = 0.5f;
-            }
             if (catalog != null)
                 new GameObject("SfxPlayer").AddComponent<SfxPlayer>().catalog = catalog;
             else

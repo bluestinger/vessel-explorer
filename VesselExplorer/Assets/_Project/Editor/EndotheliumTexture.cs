@@ -33,8 +33,9 @@ namespace VesselExplorer.EditorTools
             for (int x = 0; x < Size; x++)
             {
                 double u = (x + 0.5) / Size, v = (y + 0.5) / Size;
-                double px = u * Grid + 0.18 * Math.Sin(Tau * (2*v + u)) + 0.045 * Math.Sin(Tau * (6*v - 2*u));
-                double py = v * Grid + 0.11 * Math.Cos(Tau * (3*u - v));
+                double ribbon = Math.Sin(Tau*(u + v)) + 0.42*Math.Sin(Tau*(3*u - 2*v));
+                double px = u * Grid + 0.32*ribbon + 0.06*Math.Sin(Tau*(6*v - 2*u));
+                double py = v * Grid + 0.21 * Math.Cos(Tau * (3*u - v));
                 double best = 100, second = 100, dx = 0, dy = 0, tone = 1, angle = 0;
                 int cx = (int)Math.Floor(px), cy = (int)Math.Floor(py);
                 for (int j = cy - 2; j <= cy + 2; j++)
@@ -52,16 +53,22 @@ namespace VesselExplorer.EditorTools
                 }
 
                 double edge = Math.Sqrt(second) - Math.Sqrt(best);
-                double dome = Smooth(edge / 0.58);
-                double seam = 1 - Smooth(edge / 0.080);
-                double light = (0.90 + 0.10*dome - 0.12*seam + (dy - dx)*0.08) * tone;
+                double dome = Smooth(edge / 0.46);
+                double seam = 1 - Smooth(edge / 0.095);
+                // Longitudinal fibres and soft cellular borders. All phases tile.
+                double fibre = Math.Sin(Tau*(27*u + 2*v + 0.8*ribbon)) *
+                               Math.Cos(Tau*(13*u - v + 0.7*ribbon));
+                double streak = Math.Cos(Tau*(11*u - v + 0.47*ribbon));
+                double film = Math.Sin(Tau*(57*u + 5*v + 2*ribbon));
+                double light = (0.91 + 0.068*dome - 0.060*seam + (dy - dx)*0.064 +
+                               0.013*fibre + 0.014*streak + 0.006*film) * tone;
                 double nx = dx + angle * (0.18 + dy * 0.6), ny = dy - angle * 0.18;
-                double nucleus = Math.Exp(-(nx*nx*52 + ny*ny*29)) * dome;
+                double nucleus = Math.Exp(-(nx*nx*72 + ny*ny*24)) * dome;
                 double vein = Math.Sin(Tau*(7*u + 3*v)) * Math.Sin(Tau*(2*u - v));
                 int k = (y * Size + x) * 3;
-                rgb[k]   = Channel(235*light - 32*nucleus + 4*vein);
-                rgb[k+1] = Channel(157*light - 40*nucleus + 6*vein);
-                rgb[k+2] = Channel(141*light - 17*nucleus + 5*vein);
+                rgb[k]   = Channel(228*light - 25*nucleus + 7*vein);
+                rgb[k+1] = Channel(165*light - 36*nucleus + 10*vein);
+                rgb[k+2] = Channel(153*light - 15*nucleus + 8*vein);
             }
             return rgb;
         }
