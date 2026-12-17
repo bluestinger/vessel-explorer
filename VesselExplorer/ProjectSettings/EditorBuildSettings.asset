@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1045 &1
+EditorBuildSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Scenes:
+  - enabled: 1
+    path: Assets/_Project/Scenes/Bootstrap.unity
+    guid: 0ad3a2fb92b414272867a95c24ebeaed
+  - enabled: 1
+    path: Assets/_Project/Scenes/MedicalLab.unity
+    guid: 740cc212c613148649998ca2e6dc7e00
+  - enabled: 1
+    path: Assets/_Project/Scenes/VesselMicroWorld.unity
+    guid: d69a2c4a0805d4a3aaded096fec81f8d
+  m_configObjects:
+    Unity.XR.PXR.Settings: {fileID: 11400000, guid: ae2112ad6b4734da3bd4cd948a511c38, type: 2}
+    com.unity.dt.app-ui: {fileID: 11400000, guid: 1b1c20d82303e4b5781c3ef50ac1449f, type: 2}
+    com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+    com.unity.xr.management.loader_settings: {fileID: 11400000, guid: 8682a1784c85a4669aca25362b60afcb, type: 2}
+  m_UseUCBPForAssetBundles: 0

@@ -1,0 +1,38 @@
+# Unity generated
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Uu]serSettings/
+MemoryCaptures/
+Recordings/
+
+# IDE
+.vs/
+.idea/
+*.csproj
+*.sln
+*.suo
+*.user
+*.pidb
+*.booproj
+*.pdb
+*.mdb
+
+# OS
+.DS_Store
+
+# Builds
+*.apk
+*.aab
+*.unitypackage
+*.app
+
+# Unity crash reports
+sysinfo.txt
+crashlytics-build.properties
+
+# Asset Store tools
+/[Aa]ssets/AssetStoreTools*

@@ -1,0 +1,9 @@
+{
+  "id": "DISEASED",
+  "stenosisRatio": 0.4,
+  "plaqueSize": 0.55,
+  "plaqueHeight": 1.6,
+  "bloodFlowSpeed": 0.8,
+  "particleDensity": 0.8,
+  "showPlaque": true
+}

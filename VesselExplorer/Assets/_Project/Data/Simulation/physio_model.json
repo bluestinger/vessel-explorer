@@ -1,0 +1,8 @@
+{
+  "restingHeartRate": 60,
+  "heartRateRange": 100,
+  "flowGain": 0.8,
+  "tauFlowGain": 0.6,
+  "tauLumenGain": 1.2,
+  "note": "教学演示参数,非真实生理预测或患者数据;待医学审核。"
+}

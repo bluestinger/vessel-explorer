@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f6204ac5d59f04d0aa18389c4b793f8c, type: 3}
+  m_Name: MedicalDataManifest
+  m_EditorClassIdentifier: Assembly-CSharp::VesselExplorer.Medical.MedicalDataManifest
+  entities: {fileID: 4900000, guid: fca934ac566c14e369e8ede43bb5b905, type: 3}
+  concepts: {fileID: 4900000, guid: fb04fc276eaf84c528cf4d0bb0af8f4d, type: 3}
+  relationships: {fileID: 4900000, guid: 7a5a34b0db89440fab6b807dddd9812c, type: 3}
+  sceneDefinition: {fileID: 4900000, guid: 9a884a1cbcf5742b8bf88f42aa1c980d, type: 3}
+  normalState: {fileID: 4900000, guid: 06aef60a01127457ba308b24e7a6cf3e, type: 3}
+  diseasedState: {fileID: 4900000, guid: 930445838f96f4eb5bdf4b2f9316b1b5, type: 3}
+  physioModel: {fileID: 4900000, guid: e5b9aa52b1edd4543a8c3234cc90d608, type: 3}
+  questChain: {fileID: 4900000, guid: 63e3ea66904db4c048c731d75cb41b26, type: 3}
+  tutorLines: {fileID: 4900000, guid: 742feb689e0034eeebc1c17c646cae4b, type: 3}
+  challenge: {fileID: 4900000, guid: c34309ff02c0946c18fb787847805962, type: 3}

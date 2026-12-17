@@ -1,0 +1,16 @@
+{
+  "questions": [
+    { "id": "c1", "question": "LDL 颗粒与临床指标 LDL-C 的关系是?",
+      "options": [ "LDL 颗粒就是 LDL-C 指标", "LDL-C 反映 LDL 颗粒所携带的胆固醇浓度", "两者完全无关", "LDL-C 是 LDL 的蛋白质成分" ],
+      "answerIndex": 1,
+      "explain": "LDL 是包含脂质与 ApoB 的脂蛋白颗粒; LDL-C 是它所携带胆固醇的化验指标, 两者是颗粒与指标的关系。" },
+    { "id": "c2", "question": "PCSK9 对 LDL 受体的作用是?",
+      "options": [ "促进 LDL 受体降解", "稳定 LDL 受体", "直接分解胆固醇", "与 LDL 受体无关" ],
+      "answerIndex": 0,
+      "explain": "PCSK9 与肝细胞表面的 LDL 受体结合并促其降解, 受体减少后血液 LDL 更难被清除; 抑制剂类药物阻断的正是这一步。" },
+    { "id": "c3", "question": "泡沫细胞是如何形成的?",
+      "options": [ "内皮细胞变异", "巨噬细胞吞噬大量脂质后转变而来", "红细胞聚集而成", "血浆蛋白沉淀而成" ],
+      "answerIndex": 1,
+      "explain": "巨噬细胞吞噬修饰化 LDL 后胞浆充满脂滴, 转变为泡沫细胞——斑块的标志性细胞成分。" }
+  ]
+}

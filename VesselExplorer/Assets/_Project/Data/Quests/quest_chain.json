@@ -1,0 +1,14 @@
+{
+  "quests": [
+    { "id": "q_plaque", "title": "找到动脉粥样硬化斑块", "targetType": "SELECT_ENTITY", "targetId": "plaque",
+      "hint": "斑块只在病变状态出现: 先在主面板点「切换 正常 / 病变」让斑块显现, 再选中内壁米色凸起。" },
+    { "id": "q_ldl", "title": "抓住 LDL 颗粒观察", "targetType": "SELECT_ENTITY", "targetId": "ldl_particle",
+      "hint": "抓取悬浮的黄色 LDL 颗粒并旋转; 观察它与内皮的关系高亮。" },
+    { "id": "q_pcsk9", "title": "发现 PCSK9 与 LDL 受体的关系", "targetType": "SELECT_ENTITY", "targetId": "pcsk9",
+      "hint": "选中青绿色…现在是真实结构的 PCSK9, 在知识面板里查看它对 LDL 受体的调节。" },
+    { "id": "q_demo", "title": "运行吞噬演示, 观察泡沫细胞", "targetType": "SELECT_ENTITY", "targetId": "foam_cell",
+      "hint": "主面板点「演示:LDL 被吞噬 → 泡沫细胞」: 看 LDL 被吞入消失、巨噬细胞出现脂滴变成泡沫细胞, 出现后选中它。" },
+    { "id": "q_exercise", "title": "完成运动生理实验", "targetType": "EXERCISE", "targetId": "",
+      "hint": "把「运动刺激」滑杆推到一半以上, 观察心率与血流的变化。" }
+  ]
+}

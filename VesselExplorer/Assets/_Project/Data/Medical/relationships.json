@@ -1,0 +1,18 @@
+{
+  "relationships": [
+    { "from": "ldl_particle", "relation": "HAS_COMPONENT", "to": "APOB" },
+    { "from": "ldl_particle", "relation": "CARRIES_METRIC", "to": "LDL_C" },
+    { "from": "ldl_particle", "relation": "INTERACTS_WITH", "to": "endothelium" },
+    { "from": "ldl_particle", "relation": "DEPOSITS_INTO", "to": "plaque" },
+    { "from": "ldl_particle", "relation": "ASSOCIATED_WITH", "to": "ATHEROSCLEROSIS" },
+    { "from": "endothelium", "relation": "ASSOCIATED_WITH", "to": "ENDOTHELIAL_DYSFUNCTION" },
+    { "from": "plaque", "relation": "ASSOCIATED_WITH", "to": "ATHEROSCLEROSIS" },
+    { "from": "plaque", "relation": "CAUSES", "to": "LUMINAL_STENOSIS" },
+    { "from": "LDL_C", "relation": "PART_OF", "to": "LIPID_METABOLISM" },
+    { "from": "pcsk9", "relation": "REGULATES", "to": "LDL_RECEPTOR" },
+    { "from": "pcsk9", "relation": "ASSOCIATED_WITH", "to": "LIPID_METABOLISM" },
+    { "from": "macrophage", "relation": "UPTAKES", "to": "MODIFIED_LDL" },
+    { "from": "macrophage", "relation": "TRANSFORMS_INTO", "to": "foam_cell" },
+    { "from": "foam_cell", "relation": "CONTRIBUTES_TO", "to": "plaque" }
+  ]
+}

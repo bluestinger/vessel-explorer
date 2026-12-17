@@ -1,0 +1,22 @@
+# ---- Unity 工程不进 git 的部分 ----
+VesselExplorer/Library/
+VesselExplorer/Temp/
+VesselExplorer/Obj/
+VesselExplorer/Builds/
+VesselExplorer/Logs/
+VesselExplorer/UserSettings/
+VesselExplorer/.vscode/
+VesselExplorer/.idea/
+VesselExplorer/obj/
+
+# ---- 构建产物 / 临时 / 日志 / 备份 ----
+*.apk
+*.log
+*.tar.gz
+vessel-*.xml
+.DS_Store
+*.csproj
+*.sln
+*.user
+VesselBackup-*/
+testresults-*.xml

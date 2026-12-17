@@ -1,0 +1,8 @@
+{
+  "sceneId": "VESSEL_MICRO_WORLD",
+  "states": [
+    { "id": "NORMAL", "stateFile": "normal_state.json" },
+    { "id": "DISEASED", "stateFile": "diseased_state.json" }
+  ],
+  "note": "演示用视觉参数,非真实血流动力学;数值待医学审核。"
+}

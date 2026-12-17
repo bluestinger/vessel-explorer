@@ -1,0 +1,15 @@
+{
+  "concepts": [
+    { "id": "LDL_C", "name": "LDL-C(低密度脂蛋白胆固醇)", "description": "临床血脂检测指标,反映血液中 LDL 颗粒所携带的胆固醇浓度;与 LDL 颗粒是两个不同层面的概念。", "reviewStatus": "draft" },
+    { "id": "APOB", "name": "载脂蛋白 ApoB", "description": "LDL 颗粒表面的载脂蛋白,每个 LDL 颗粒含一分子 ApoB,是颗粒结构的主要蛋白成分。", "reviewStatus": "draft" },
+    { "id": "ATHEROSCLEROSIS", "name": "动脉粥样硬化", "description": "以内皮功能障碍开始,脂质沉积与炎症细胞参与,逐步形成斑块并使管腔变窄的慢性病变过程。", "reviewStatus": "draft" },
+    { "id": "ENDOTHELIAL_DYSFUNCTION", "name": "内皮功能障碍", "description": "动脉粥样硬化的早期事件:内皮屏障与调节功能异常,促进脂质进入内膜下。", "reviewStatus": "draft" },
+    { "id": "LUMINAL_STENOSIS", "name": "管腔狭窄", "description": "斑块占位使血管腔变窄,局部血流通道与流动状态发生改变(本 Demo 用视觉参数示意)。", "reviewStatus": "draft" },
+    { "id": "LIPID_METABOLISM", "name": "脂质代谢", "description": "胆固醇与脂蛋白在体内的转运与调节过程。", "reviewStatus": "draft" },
+    { "id": "PCSK9_TARGET", "name": "PCSK9(分子靶点)", "description": "参与 LDL 受体降解调控的蛋白质,是降胆固醇治疗的重要分子靶点;PCSK9 抑制剂为药物类别,不等于 PCSK9 分子。", "reviewStatus": "draft" },
+    { "id": "LDL_RECEPTOR", "name": "LDL 受体", "description": "肝细胞表面的受体,介导 LDL 从血液中的清除与回收;受体数量决定血液 LDL 水平。", "reviewStatus": "draft" },
+    { "id": "FOAM_CELL", "name": "泡沫细胞", "description": "脂质大量沉积的巨噬细胞,动脉粥样硬化斑块的标志性细胞成分。", "reviewStatus": "draft" },
+    { "id": "INFLAMMATION", "name": "炎症反应", "description": "贯穿动脉粥样硬化发生与进展的慢性炎症过程。", "reviewStatus": "draft" },
+    { "id": "MODIFIED_LDL", "name": "修饰化 LDL", "description": "经氧化等修饰后的 LDL,更易被巨噬细胞吞噬形成泡沫细胞。", "reviewStatus": "draft" }
+  ]
+}

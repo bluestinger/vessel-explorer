@@ -1,0 +1,9 @@
+{
+  "id": "NORMAL",
+  "stenosisRatio": 0.0,
+  "plaqueSize": 0.0,
+  "plaqueHeight": 0.0,
+  "bloodFlowSpeed": 1.0,
+  "particleDensity": 1.0,
+  "showPlaque": false
+}

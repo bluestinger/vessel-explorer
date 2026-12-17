@@ -1,0 +1,21 @@
+# CPK element colors
+newmtl cpk_c
+Kd 0.550 0.550 0.550
+Ka 0 0 0
+Ns 10
+
+newmtl cpk_n
+Kd 0.200 0.350 0.900
+Ka 0 0 0
+Ns 10
+
+newmtl cpk_o
+Kd 0.900 0.200 0.150
+Ka 0 0 0
+Ns 10
+
+newmtl cpk_s
+Kd 0.950 0.850 0.200
+Ka 0 0 0
+Ns 10
+

@@ -1,0 +1,65 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e7883ff4d1a454ded851b3e0a41a4cb6, type: 3}
+  m_Name: AudioCatalog
+  m_EditorClassIdentifier: Assembly-CSharp::VesselExplorer.Core.AudioCatalog
+  clips:
+  - name: select
+    clip: {fileID: 8300000, guid: b5b7106373042425c9b3cdc0809ce000, type: 3}
+  - name: grab
+    clip: {fileID: 8300000, guid: 8c841b457b7d84879b71a522df107098, type: 3}
+  - name: correct
+    clip: {fileID: 8300000, guid: 59a9d18e221c9455faffeb01a01e235e, type: 3}
+  - name: wrong
+    clip: {fileID: 8300000, guid: 5f3d287985f1b43c6a2f0dacf6196d55, type: 3}
+  - name: quest_done
+    clip: {fileID: 8300000, guid: 6bf3217c86e824e1d91861201d40643b, type: 3}
+  - name: challenge_complete
+    clip: {fileID: 8300000, guid: 9289cf3963c4643c28a1ccfef9fdff60, type: 3}
+  - name: teleport
+    clip: {fileID: 8300000, guid: 4aa8c23afe0a041318f0eef5d9fae22c, type: 3}
+  - name: swallow
+    clip: {fileID: 8300000, guid: f373a516dfd0349bfa84e898aa54bdaf, type: 3}
+  - name: heartbeat
+    clip: {fileID: 8300000, guid: a64d049e48ab444a1a058c3cde7aa7f3, type: 3}
+  - name: tutor_challenge_intro
+    clip: {fileID: 8300000, guid: 8969d7845a6644eecba614c977d6a130, type: 3}
+  - name: tutor_challenge_wrong
+    clip: {fileID: 8300000, guid: 0a46b3c2ea4bc45b8ba91f692852710d, type: 3}
+  - name: tutor_done_q_demo
+    clip: {fileID: 8300000, guid: 7cb9d874d2e5f43dd8bcd4082306b805, type: 3}
+  - name: tutor_done_q_exercise
+    clip: {fileID: 8300000, guid: 061c3381b34204889a3cabaaee6084b8, type: 3}
+  - name: tutor_done_q_ldl
+    clip: {fileID: 8300000, guid: 9c4f6e65ea6fd4df4aad7528c4f6b736, type: 3}
+  - name: tutor_done_q_pcsk9
+    clip: {fileID: 8300000, guid: c7074f636732b4a7c8183339b1dcdd81, type: 3}
+  - name: tutor_done_q_plaque
+    clip: {fileID: 8300000, guid: 2bf77a3c78e024e23ab47c5fad9c83c1, type: 3}
+  - name: tutor_report
+    clip: {fileID: 8300000, guid: d4b8ff043e254444aa078258669a8008, type: 3}
+  - name: tutor_task_q_demo
+    clip: {fileID: 8300000, guid: 9d2fc50942882446cb9aff9f43272497, type: 3}
+  - name: tutor_task_q_exercise
+    clip: {fileID: 8300000, guid: d03f2299e73794933aff661fcef64345, type: 3}
+  - name: tutor_task_q_ldl
+    clip: {fileID: 8300000, guid: 01b43eaf75fff4cbd87cb01e39dcaf63, type: 3}
+  - name: tutor_task_q_pcsk9
+    clip: {fileID: 8300000, guid: 81391394eecfa4d4291d79072c3358b2, type: 3}
+  - name: tutor_task_q_plaque
+    clip: {fileID: 8300000, guid: 60fdd77c1f66646dfb2b7b006e80daf5, type: 3}
+  - name: tutor_welcome
+    clip: {fileID: 8300000, guid: be71c5aa286de4f529b8a3b86e78bdb8, type: 3}
+  - name: tutor_wrong_ok
+    clip: {fileID: 8300000, guid: 65a5abcfe35094da4aeab7ff60300264, type: 3}
+  labAmbience: {fileID: 8300000, guid: d3f37c42a446f4b70934c35c54235517, type: 3}
+  vesselAmbience: {fileID: 8300000, guid: 15e08b5ac14ab4e1086f554bcb8507f1, type: 3}
