@@ -2,9 +2,11 @@ using Unity.XR.CoreUtils;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
+using UnityEngine.XR.Interaction.Toolkit;
 using UnityEngine.XR.Interaction.Toolkit.Inputs.Readers;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
+using UnityEngine.XR.Interaction.Toolkit.Transformers;
 
 namespace VesselExplorer.Core
 {
@@ -119,6 +121,20 @@ namespace VesselExplorer.Core
             var cube = GameObject.Find("InteractableCube")?.GetComponent<XRGrabInteractable>();
             if (cube != null)
             {
+                // XRI can append its default transformer on the first Dynamic pass.
+                // Install that one first, leaving the emulator ray adjustment last.
+                cube.addDefaultGrabTransformers = false;
+                if (cube.singleGrabTransformersCount == 0)
+                {
+                    var standard = cube.GetComponent<XRGeneralGrabTransformer>();
+                    if (standard == null) standard = cube.gameObject.AddComponent<XRGeneralGrabTransformer>();
+                    cube.AddSingleGrabTransformer(standard);
+                }
+                cube.AddSingleGrabTransformer(new CubeDrag());
+                cube.attachEaseInTime = 0f;
+                cube.throwOnDetach = false;
+                cube.firstHoverEntered.AddListener(_ => Debug.Log("[LabCube] aimed"));
+                cube.lastHoverExited.AddListener(_ => Debug.Log("[LabCube] aim exited"));
                 _leftInput = CubeInput.Install(_left.hand, cube, false);
                 _rightInput = CubeInput.Install(_right.hand, cube, true);
                 var hint = GameObject.Find("TaskPanel")?.transform.Find("GripHint")?.GetComponent<TMPro.TMP_Text>();
@@ -156,8 +172,47 @@ namespace VesselExplorer.Core
             _rightInput?.Poll();
         }
 
-        // Keep selection in XRI so the grab transformer, haptics and release physics
-        // stay identical to a hardware grip. The extra input is scoped to the lab cube.
+        // A simulated grip can be stationary while only the aim direction changes.
+        // Track the visible ray at pickup depth without depending on hand translation.
+        sealed class CubeDrag : IXRGrabTransformer
+        {
+            Transform _origin;
+            Vector3 _offset, _start;
+            Quaternion _localRotation;
+            float _depth;
+            bool _reported;
+
+            public bool canProcess => _origin != null;
+            public void OnLink(XRGrabInteractable grab) { }
+            public void OnUnlink(XRGrabInteractable grab) => _origin = null;
+            public void OnGrabCountChanged(XRGrabInteractable grab, Pose pose, Vector3 scale) { }
+
+            public void OnGrab(XRGrabInteractable grab)
+            {
+                _origin = (grab.firstInteractorSelecting as NearFarInteractor)?.curveOrigin;
+                if (_origin == null) return;
+                _start = grab.transform.position;
+                _depth = Mathf.Max(0.2f, Vector3.Dot(_start - _origin.position, _origin.forward));
+                _offset = _start - (_origin.position + _origin.forward * _depth);
+                _localRotation = Quaternion.Inverse(_origin.rotation) * grab.transform.rotation;
+                _reported = false;
+            }
+
+            public void Process(XRGrabInteractable grab, XRInteractionUpdateOrder.UpdatePhase phase,
+                                ref Pose target, ref Vector3 scale)
+            {
+                if (_origin == null || !grab.isSelected) return;
+                target.position = _origin.position + _origin.forward * _depth + _offset;
+                target.rotation = _origin.rotation * _localRotation;
+                if (!_reported && (grab.transform.position - _start).sqrMagnitude >= 0.0025f)
+                {
+                    Debug.Log($"[LabCube] moved distance={Vector3.Distance(grab.transform.position, _start):F3}");
+                    _reported = true;
+                }
+            }
+        }
+
+        // Only the practice cube accepts the alternative selection input.
         sealed class CubeInput : IXRInputButtonReader
         {
             readonly NearFarInteractor _ray;
@@ -200,7 +255,8 @@ namespace VesselExplorer.Core
                 bool key = keyboard != null && (_right
                     ? keyboard.oKey.isPressed || keyboard.uKey.isPressed
                     : keyboard.eKey.isPressed || keyboard.qKey.isPressed);
-                bool trigger = _ray.uiPressInput.ReadIsPerformed() || _ray.uiPressInput.ReadValue() >= 0.55f;
+                bool trigger = _ray.uiPressInput.ReadIsPerformed() || _ray.uiPressInput.ReadValue() >= 0.55f
+                    || (_right && Mouse.current != null && Mouse.current.leftButton.isPressed);
                 // Some runtimes expose only the analog grip. Read its original action
                 // directly, so the synthetic value never latches itself.
                 bool grip = (_native.inputActionReferenceValue?.action?.ReadValue<float>() ?? 0f) >= 0.55f;

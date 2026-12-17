@@ -6,6 +6,7 @@ using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using UnityEngine.XR.Interaction.Toolkit;
 using UnityEngine.XR.Interaction.Toolkit.Inputs.Readers;
 using UnityEngine.XR.Interaction.Toolkit.Attachment;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
@@ -194,6 +195,7 @@ namespace VesselExplorer.Tests
             right.gameObject.SetActive(true);
             var ray = right.GetComponentInChildren<NearFarInteractor>(true);
             var cube = GameObject.Find("InteractableCube").GetComponent<XRGrabInteractable>();
+            cube.ProcessInteractable(XRInteractionUpdateOrder.UpdatePhase.Dynamic);
             Assert.AreEqual(InteractableFarAttachMode.Far, cube.farAttachMode);
             Assert.IsTrue(cube.useDynamicAttach);
             var block = new MaterialPropertyBlock();
@@ -227,6 +229,23 @@ namespace VesselExplorer.Tests
             ray.StartManualInteraction((IXRSelectInteractable)cube);
             Assert.IsTrue(cube.isSelected);
             Assert.Greater(Tint().r, Tint().b, "The held cube should turn amber");
+            // Fixed grip position, only the aim rotates, as in PICO's desktop mode.
+            var origin = ray.curveOrigin;
+            var initialRotation = origin.rotation;
+            var initialPosition = origin.position;
+            var before = cube.transform.position;
+            try
+            {
+                origin.rotation = Quaternion.AngleAxis(25f, origin.up) * initialRotation;
+                cube.ProcessInteractable(XRInteractionUpdateOrder.UpdatePhase.Dynamic);
+                Assert.Less(Vector3.Distance(initialPosition, origin.position), 0.001f);
+                Assert.Greater(Vector3.Distance(before, cube.transform.position), 0.05f,
+                    "Rotating the ray with a stationary hand must move the held cube");
+            }
+            finally
+            {
+                origin.rotation = initialRotation;
+            }
             manager.HoverExit(ray, (IXRHoverInteractable)cube);
             Trigger(true);
             Assert.IsTrue(ray.selectInput.ReadIsPerformed(), "The cube should stay grabbed away from the initial hit");
