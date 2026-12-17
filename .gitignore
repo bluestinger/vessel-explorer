@@ -20,3 +20,7 @@ vessel-*.xml
 *.user
 VesselBackup-*/
 testresults-*.xml
+
+# ---- 非必要残留(不在构建列表, 代码仓库不收录) ----
+VesselExplorer/Assets/_Recovery/
+VesselExplorer/Assets/Scenes/
