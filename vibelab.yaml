@@ -1,0 +1,33 @@
+app:
+  id: "7720690598625296393"
+  name: 血管探险
+  slogan: 走进血管，亲手完成五项微观探索任务
+  description: 【PICO Space Program 参赛作品】从实验室进入血管，沿着血流寻找斑块，抓取 LDL 颗粒，近距离观察 PCSK9 分子。启动吞噬演示，观察泡沫细胞的形成，再调节运动刺激，比较心率和血流的模拟变化。完成五项任务后，回答三道问题，用学习报告和知识图谱回顾探索过程。内容仅用于科普学习。
+  tags:
+    - vibelab_server_vibe_app_tag_education
+  category: application
+  icon: assets/icon.jpg
+  landscape: assets/landscape.jpg
+  detail_images:
+    - assets/detail-1.jpg
+    - assets/detail-2.jpg
+    - assets/detail-3.jpg
+    - assets/detail-4.jpg
+    - assets/detail-5.jpg
+  videos:
+    - file: assets/demo.mp4
+      cover: assets/demo-cover.jpg
+version:
+  name: V1.0.0
+  notes: 首个版本包含五项血管探索任务、吞噬演示、运动实验和三道知识挑战。支持手柄交互、面板开关和一键复位，可在学习报告中查看知识图谱。
+build:
+  repo_url: https://github.com/bluestinger/vessel-explorer
+  repo_visibility: public
+  tech_stack: unity
+  ai_tool: pico cli
+  ai_model: GPT-6
+  features:
+    - controller_support
+  teammates:
+    - 李瑞如
+    - 申超
