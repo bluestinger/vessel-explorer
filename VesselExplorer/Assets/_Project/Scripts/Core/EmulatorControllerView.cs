@@ -1,5 +1,7 @@
+using System.Collections.Generic;
 using Unity.XR.CoreUtils;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.XR.Interaction.Toolkit;
@@ -7,6 +9,8 @@ using UnityEngine.XR.Interaction.Toolkit.Inputs.Readers;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
 using UnityEngine.XR.Interaction.Toolkit.Transformers;
+using UnityEngine.XR.Interaction.Toolkit.UI;
+using VesselExplorer.Medical;
 
 namespace VesselExplorer.Core
 {
@@ -59,6 +63,8 @@ namespace VesselExplorer.Core
         Transform _space;
         Grip _left, _right;
         LabInput _leftInput, _rightInput;
+        NearFarInteractor _tabRay;
+        bool _tabDown;
         float _reportAt;
 
         sealed class Grip
@@ -118,6 +124,8 @@ namespace VesselExplorer.Core
             _space = rig.CameraFloorOffsetObject.transform;
             _left = new Grip(_space, "Left", 0.23f);
             _right = new Grip(_space, "Right", 0.77f);
+            if (gameObject.scene.name == SceneNames.VesselMicroWorld)
+                _tabRay = _right.hand?.GetComponentInChildren<NearFarInteractor>(true);
             var cube = GameObject.Find("InteractableCube")?.GetComponent<XRGrabInteractable>();
             if (cube != null)
             {
@@ -155,6 +163,7 @@ namespace VesselExplorer.Core
             Application.onBeforeRender -= UpdateGrips;
             _leftInput?.Reset();
             _rightInput?.Reset();
+            _tabDown = false;
             if (_left?.shift != null) _left.shift.localPosition = Vector3.zero;
             if (_right?.shift != null) _right.shift.localPosition = Vector3.zero;
             if (gameObject.activeInHierarchy && gameObject.scene.isLoaded)
@@ -174,6 +183,51 @@ namespace VesselExplorer.Core
         {
             _leftInput?.Poll();
             _rightInput?.Poll();
+        }
+
+        // The emulator may supply a keyboard key, a controller button, or only an
+        // analog value. Sample after XRI has updated its hit for this frame.
+        void LateUpdate()
+        {
+            if (_tabRay == null || !_tabRay.isActiveAndEnabled)
+            {
+                _tabDown = false;
+                return;
+            }
+
+            var keys = Keyboard.current;
+            bool trigger = (keys != null && keys.uKey.isPressed) || _tabRay.uiPressInput.ReadIsPerformed()
+                || _tabRay.uiPressInput.ReadValue() >= 0.55f;
+            bool grip = (keys != null && keys.oKey.isPressed) || _tabRay.selectInput.ReadIsPerformed()
+                || _tabRay.selectInput.ReadValue() >= 0.55f;
+            bool down = trigger || grip;
+            bool started = down && !_tabDown;
+            _tabDown = down;
+            if (!started || _tabRay.hasSelection) return;
+
+            var hit = TabHit(_tabRay);
+            Debug.Log($"[VesselTabs] right trigger={trigger} grip={grip} hit={(hit ? hit.name : "none")}");
+            // Never promote a grip to a generic UI click. Buttons such as Quit, sliders
+            // and the grab handle retain their normal XRI behaviour.
+            if (hit != null) hit.GetComponentInParent<VesselTabPress>()?.Press();
+        }
+
+        static GameObject TabHit(NearFarInteractor ray)
+        {
+            if (ray.TryGetCurrentUIRaycastResult(out var current)) return current.gameObject;
+            // A grip-only press can leave the UI model empty. Use the visible ray's
+            // origin and the scene's normal graphic raycasters, respecting the first hit.
+            var events = EventSystem.current;
+            var origin = ray.curveOrigin;
+            if (events == null || origin == null) return null;
+            var pointer = new TrackedDeviceEventData(events)
+            {
+                pointerId = -100, layerMask = ~0,
+                rayPoints = new List<Vector3> { origin.position, origin.position + origin.forward * 5f }
+            };
+            var hits = new List<RaycastResult>();
+            events.RaycastAll(pointer, hits);
+            return hits.Count > 0 ? hits[0].gameObject : null;
         }
 
         // A simulated grip can be stationary while only the aim direction changes.

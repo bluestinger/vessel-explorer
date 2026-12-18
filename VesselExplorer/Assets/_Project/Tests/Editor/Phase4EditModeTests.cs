@@ -14,19 +14,26 @@ namespace VesselExplorer.Tests
         [TestCase(65f, 0.82f)]
         public void DockedPanels_FitViewportAndShareTopEdge(float fov, float aspect)
         {
-            const float depth = 0.82f;
+            const float depth = FaceCamera.VesselPanelDepth;
             var left = FaceCamera.CornerOffset(FaceCamera.Dock.UpperLeft, depth, new Vector2(640, 380),
                 fov, aspect, out var ls);
             var right = FaceCamera.CornerOffset(FaceCamera.Dock.UpperRight, depth, new Vector2(680, 540),
                 fov, aspect, out var rs);
             float height = Mathf.Tan(0.5f * fov * Mathf.Deg2Rad) * depth;
             Assert.AreEqual(left.y + 190 * ls, right.y + 270 * rs, 0.0001f);
+            Assert.AreEqual(1.4f, left.z);
+            Assert.AreEqual(left.z, right.z);
+            Assert.LessOrEqual(680f * rs / depth, 0.441f);
             Assert.Less(left.x + 320 * ls, 0);
             Assert.Greater(right.x - 340 * rs, 0);
             Assert.Greater(left.x - 320 * ls, -height * aspect);
             Assert.Less(right.x + 340 * rs, height * aspect);
             Assert.Less(right.y + 270 * rs, height);
-            Assert.Greater(right.y - 270 * rs, 0);
+            // Keep the inner edges apart and the lower edge above the info bubble.
+            Assert.That(right.x / depth, Is.InRange(0.18f, 0.30f));
+            Assert.AreEqual(-left.x, right.x, 0.0001f);
+            Assert.Less(left.y / depth, 0.22f);
+            Assert.Greater(right.y - 270 * rs, -0.06f * depth);
         }
 
         [Test]

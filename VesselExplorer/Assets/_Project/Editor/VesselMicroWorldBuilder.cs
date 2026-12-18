@@ -51,8 +51,7 @@ namespace VesselExplorer.EditorTools
             wall.AddComponent<MeshFilter>().sharedMesh = Load<Mesh>("Assets/_Project/Art/Models/Vessel/vessel_wall.mesh");
             wall.AddComponent<MeshRenderer>().sharedMaterial = Load<Material>("Assets/_Project/Art/Materials/VesselWall.mat");
 
-            // 隐形步道地板: Starter rig 自带 CharacterController+重力, 悬浮隧道里
-            // 没有地面会直接坠出血管 — 沿管底铺一条碰撞步道, 重力落地即"管底行走"。
+            // Retain the walkway as a physical stop below the floating view.
             var floor = new GameObject("TubeFloor", typeof(BoxCollider));
             floor.transform.SetParent(root.transform);
             floor.transform.position = new Vector3(0f, -k_Radius + 0.14f, k_Length * 0.5f);
@@ -229,9 +228,9 @@ namespace VesselExplorer.EditorTools
                 new[] { wall.transform, endo.transform, plaquesGo.transform });
 
             // XR rig / manager / simulator (shared Phase 1 helpers).
-            // Spawn with feet on the tube floor so gravity settles instead of falling out.
+            // VesselContainment centres the tracked eyes, including on a zero-height emulator.
             SceneBuilder.EnsureInteractionManagerAndEventSystem();
-            var rig = SceneBuilder.InstantiateXrRig(new Vector3(0f, -k_Radius + 0.2f, 1.2f));
+            var rig = SceneBuilder.InstantiateXrRig(new Vector3(0f, -1.5f, 1.2f));
             SceneBuilder.InstantiateInteractionSimulator();
 
             // P0 打磨: 后处理 + 音频 + 震动(与 MedicalLab 共用 helper)。
@@ -242,8 +241,6 @@ namespace VesselExplorer.EditorTools
             var containment = root.AddComponent<VesselContainment>();
             containment.xrOrigin = rig.transform;
             containment.xrCamera = rig.GetComponentInChildren<Camera>();
-            containment.maxCameraRadius = k_Radius - 0.2f;  // 内壳再留 0.08m 余量
-            containment.maxCameraHeight = k_Radius - 0.4f;
 
             BuildQuestSystem(root, env, manifest, flow, wss, heart);
 
@@ -335,8 +332,8 @@ namespace VesselExplorer.EditorTools
             var panelFace = panel.AddComponent<FaceCamera>();
             panelFace.followPosition = true;
             panelFace.dock = FaceCamera.Dock.UpperRight;
-            panelFace.offset = new Vector3(0.46f, 0.36f, 0.82f);
-            panelFace.refaceAngleDegrees = 50f;
+            panelFace.offset = Vector3.forward * FaceCamera.VesselPanelDepth;
+            panelFace.refaceAngleDegrees = 30f;
             panel.AddComponent<Canvas>().renderMode = RenderMode.WorldSpace;
             panel.AddComponent<TrackedDeviceGraphicRaycaster>();
             var rect = panel.GetComponent<RectTransform>();
@@ -533,7 +530,7 @@ namespace VesselExplorer.EditorTools
             bubble.transform.SetParent(root.transform);
             var bubbleFace = bubble.AddComponent<FaceCamera>();
             bubbleFace.followPosition = true;
-            bubbleFace.offset = new Vector3(0f, -0.315f, 1.05f); // Keep the upper controls clear.
+            bubbleFace.offset = new Vector3(0f, -0.35f, 1.3f); // Keep the upper controls clear.
             var canvas = bubble.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;
             bubble.AddComponent<TrackedDeviceGraphicRaycaster>();
@@ -694,8 +691,8 @@ namespace VesselExplorer.EditorTools
             var questFace = questGo.AddComponent<FaceCamera>();
             questFace.followPosition = true;
             questFace.dock = FaceCamera.Dock.UpperLeft;
-            questFace.offset = new Vector3(-0.46f, 0.41f, 0.82f);
-            questFace.refaceAngleDegrees = 50f;
+            questFace.offset = Vector3.forward * FaceCamera.VesselPanelDepth;
+            questFace.refaceAngleDegrees = 30f;
             var qCanvas = questGo.AddComponent<Canvas>();
             qCanvas.renderMode = RenderMode.WorldSpace;
             var qRect = questGo.GetComponent<RectTransform>();

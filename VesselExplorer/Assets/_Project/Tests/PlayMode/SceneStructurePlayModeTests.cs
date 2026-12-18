@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using NUnit.Framework;
 using Unity.XR.CoreUtils;
 using UnityEngine;
@@ -12,6 +13,7 @@ using UnityEngine.XR.Interaction.Toolkit.Attachment;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
 using UnityEngine.XR.Interaction.Toolkit.Locomotion;
+using UnityEngine.XR.Interaction.Toolkit.Locomotion.Gravity;
 using UnityEngine.XR.Interaction.Toolkit.Locomotion.Teleportation;
 using UnityEngine.XR.Interaction.Toolkit.UI;
 
@@ -460,6 +462,128 @@ namespace VesselExplorer.Tests
         }
 
         [UnityTest]
+        public IEnumerator VesselTabs_EmulatorRightTriggerAndGripUseInitialHit()
+        {
+            SceneManager.LoadScene("VesselMicroWorld");
+            yield return null;
+            var rig = Object.FindFirstObjectByType<XROrigin>();
+            var hand = rig.CameraFloorOffsetObject.transform.Find("Right Controller");
+            var panel = GameObject.Find("VesselEnvironment").transform.Find("ArteryPanel");
+            panel.gameObject.SetActive(true);
+            var type = System.Type.GetType("VesselExplorer.Core.EmulatorControllerView, Assembly-CSharp", true);
+            var emulator = (Behaviour)rig.gameObject.AddComponent(type);
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            hand.gameObject.SetActive(false);
+            hand.gameObject.SetActive(true);
+            var ray = hand.GetComponentInChildren<NearFarInteractor>(true);
+            Assert.IsTrue(ray.isActiveAndEnabled);
+            var trigger = ray.uiPressInput;
+            var grip = ray.selectInput;
+            trigger.inputSourceMode = grip.inputSourceMode = XRInputButtonReader.InputSourceMode.ManualValue;
+            void InputAt(string path, float u, bool o)
+            {
+                var origin = ray.curveOrigin;
+                origin.position = rig.Camera.transform.TransformPoint(0.2f, -0.2f, 0.25f);
+                origin.LookAt(panel.Find(path));
+                trigger.manualPerformed = false; // Analog-only trigger from the emulator.
+                trigger.manualValue = u;
+                grip.manualPerformed = o;
+                grip.manualValue = o ? 1f : 0f;
+                emulator.SendMessage("LateUpdate");
+            }
+            int controls = 0, settings = 0;
+            panel.Find("ControlsTab").GetComponent<Button>().onClick.AddListener(() => ++controls);
+            panel.Find("SettingsTab").GetComponent<Button>().onClick.AddListener(() => ++settings);
+            InputAt("ControlsTab", 0f, false);
+            InputAt("ExperimentPage/FlowSpeedSlider", 1f, false);
+            InputAt("ControlsTab", 1f, false);
+            Assert.AreEqual(0, controls, "Dragging over a tab should not switch pages");
+            InputAt("ControlsTab", 0f, false);
+            InputAt("ControlsTab", 0.8f, false);
+            Assert.AreEqual(1, controls);
+            Assert.IsTrue(panel.Find("ControlsPage").gameObject.activeInHierarchy);
+            InputAt("SettingsTab", 0.8f, false);
+            Assert.AreEqual(0, settings);
+            InputAt("SettingsTab", 0f, false);
+            InputAt("SettingsTab", 0f, true);
+            Assert.IsTrue(panel.Find("SettingsPage").gameObject.activeInHierarchy);
+            InputAt("SettingsTab", 0f, true);
+            Assert.AreEqual(1, settings);
+            InputAt("SettingsTab", 0f, false);
+            InputAt("ExperimentTab", 0f, true);
+            Assert.IsTrue(panel.Find("ExperimentPage").gameObject.activeInHierarchy);
+            InputAt("ExperimentTab", 0f, false);
+        }
+
+        [UnityTest]
+        public IEnumerator VesselTabs_TrackedRayPressChangesPageBeforeRelease()
+        {
+            SceneManager.LoadScene("VesselMicroWorld");
+            yield return null;
+            var panel = GameObject.Find("VesselEnvironment").transform.Find("ArteryPanel");
+            panel.gameObject.SetActive(true);
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+
+            var camera = panel.GetComponent<TrackedDeviceGraphicRaycaster>().eventCamera;
+            var hand = camera.transform.TransformPoint(0.21f, -0.25f, 0.28f);
+            var events = EventSystem.current;
+            var data = new TrackedDeviceEventData(events)
+            {
+                pointerId = -100, button = PointerEventData.InputButton.Left, layerMask = ~0,
+                rayPoints = new List<Vector3> { hand, hand }
+            };
+            var hits = new List<RaycastResult>();
+            GameObject Aim(Transform target, float x = 0f, float y = 0f)
+            {
+                var point = target.TransformPoint(x, y, 0f);
+                data.rayPoints[1] = point + (point - hand).normalized * 0.1f;
+                events.RaycastAll(data, hits);
+                Assert.IsNotEmpty(hits, $"Ray missed {target.name} at {x}, {y}");
+                data.pointerCurrentRaycast = hits[0];
+                data.position = hits[0].screenPosition;
+                return hits[0].gameObject;
+            }
+            var names = new[] { "Experiment", "Controls", "Settings" };
+            void CheckPage(string name)
+            {
+                foreach (var page in names)
+                    Assert.AreEqual(name == page, panel.Find(page + "Page").gameObject.activeInHierarchy, page);
+            }
+            CheckPage("Experiment");
+            Assert.AreEqual(panel.Find("ReturnToLab").gameObject, Aim(panel.Find("ReturnToLab")));
+            var slider = panel.Find("ExperimentPage/FlowSpeedSlider");
+            Assert.AreEqual(slider.gameObject, ExecuteEvents.GetEventHandler<IDragHandler>(Aim(slider)));
+            foreach (var name in new[] { "Controls", "Settings", "Experiment" })
+            {
+                var tab = panel.Find(name + "Tab").GetComponent<Button>();
+                Assert.AreEqual(tab.gameObject, Aim(tab.transform, 100f, 35f));
+                Assert.AreEqual(tab.gameObject, Aim(tab.transform, -100f, -35f));
+                var hit = Aim(tab.transform);
+                Assert.AreEqual(tab.gameObject, hit);
+                int clicks = 0;
+                tab.onClick.AddListener(() => ++clicks);
+                data.eligibleForClick = true;
+                data.pointerPressRaycast = data.pointerCurrentRaycast;
+                var pressed = ExecuteEvents.ExecuteHierarchy(hit, data, ExecuteEvents.pointerDownHandler);
+                Assert.AreEqual(tab.gameObject, pressed);
+                CheckPage(name);
+                Assert.IsFalse(data.eligibleForClick, "XR release must not send another click");
+                // Simulate moving the controller across the strip while releasing.
+                Aim(panel.Find(name == "Settings" ? "ControlsTab" : "SettingsTab"));
+                ExecuteEvents.Execute(pressed, data, ExecuteEvents.pointerUpHandler);
+                Assert.AreEqual(1, clicks);
+                yield return null;
+                CheckPage(name);
+            }
+            var disabled = panel.Find("SettingsTab").GetComponent<Button>();
+            disabled.interactable = false;
+            ExecuteEvents.ExecuteHierarchy(Aim(disabled.transform), data, ExecuteEvents.pointerDownHandler);
+            CheckPage("Experiment");
+        }
+
+        [UnityTest]
         public IEnumerator VesselPages_OnlyOneVisible_ExerciseAcceptsDrag()
         {
             SceneManager.LoadScene("VesselMicroWorld");
@@ -536,6 +660,100 @@ namespace VesselExplorer.Tests
         }
 
         [UnityTest]
+        public IEnumerator VesselView_FloatsThroughTrackingAndTeleportResets()
+        {
+            SceneManager.LoadScene("VesselMicroWorld");
+            yield return null;
+            yield return null;
+            var rig = Object.FindFirstObjectByType<XROrigin>();
+            var root = rig.Origin.transform;
+            var space = rig.CameraFloorOffsetObject.transform;
+            var eye = rig.Camera.transform;
+            var floor = GameObject.Find("TubeFloor").GetComponent<BoxCollider>().bounds;
+            Assert.IsFalse(root.GetComponentInChildren<GravityProvider>(true).useGravity);
+
+            space.localPosition += Vector3.up * (1.55f - rig.CameraInOriginSpaceHeight);
+            yield return null;
+            space.localPosition -= Vector3.up * rig.CameraInOriginSpaceHeight;
+            yield return null;
+            Assert.AreEqual(0f, eye.position.y, 0.02f, "Zero-height tracking must be on axis");
+            Assert.AreEqual(0f, rig.CameraInOriginSpaceHeight, 0.02f, "Tracking space was overwritten");
+            space.localPosition += Vector3.up * 1.55f;
+            yield return null;
+            Assert.AreEqual(0f, eye.position.y, 0.02f, "Restored tracking must not double the lift");
+            space.localPosition -= Vector3.up * 0.15f;
+            yield return null;
+            Assert.AreEqual(0f, eye.position.y, 0.002f, "View must stay on the central plane");
+            Assert.AreEqual(1.40f, rig.CameraInOriginSpaceHeight, 0.02f);
+            root.position += new Vector3(0.2f, 0.35f, 2f);
+            Vector3 expected = eye.position;
+            yield return null;
+            Assert.AreEqual(expected.x, eye.position.x, 0.01f);
+            Assert.AreEqual(expected.z, eye.position.z, 0.01f);
+            Assert.AreEqual(0f, eye.position.y, 0.002f);
+
+            root.position = new Vector3(0f, floor.max.y, 26f);
+            yield return null;
+            Assert.AreEqual(0f, eye.position.y, 0.002f);
+            Assert.AreEqual(26f, root.position.z, 0.02f);
+            root.position += new Vector3(4f, -8f, 60f);
+            yield return new WaitForSecondsRealtime(0.25f);
+            Assert.That(eye.position.z, Is.InRange(1f, 59.001f));
+            Assert.LessOrEqual(new Vector2(eye.position.x, eye.position.y).magnitude, 0.851f);
+            Assert.AreEqual(0f, eye.position.y, 0.002f);
+            Assert.Greater(eye.position.y - floor.max.y, 2f);
+            GameObject.Find("VesselEnvironment").SendMessage("ResetView");
+            yield return null;
+            Assert.AreEqual(0f, eye.position.y, 0.002f);
+            Assert.AreEqual(0f, eye.position.x, 0.01f);
+            SceneManager.LoadScene("MedicalLab");
+            yield return null;
+            Assert.IsTrue(Object.FindFirstObjectByType<XROrigin>().GetComponentInChildren<GravityProvider>(true).useGravity);
+        }
+
+        [UnityTest]
+        public IEnumerator VesselView_PanelsClearNarrowLumenAndEndCap()
+        {
+            SceneManager.LoadScene("VesselMicroWorld");
+            yield return null;
+            var rig = Object.FindFirstObjectByType<XROrigin>();
+            var eye = rig.Camera.transform;
+            var root = rig.Origin.transform;
+            var vessel = GameObject.Find("VesselEnvironment").transform;
+            var right = (RectTransform)vessel.Find("ArteryPanel");
+            var left = (RectTransform)vessel.Find("QuestPanel");
+            left.gameObject.SetActive(true);
+            right.gameObject.SetActive(true);
+            float Depth(RectTransform panel) => Vector3.Dot(panel.position - eye.position, panel.forward);
+            yield return null;
+            Assert.AreEqual(1.4f, Depth(right), 0.01f);
+            Assert.AreEqual(Depth(right), Depth(left), 0.001f);
+            float angularWidth = right.rect.width * right.lossyScale.x / Depth(right);
+            Assert.LessOrEqual(angularWidth, 0.441f);
+            float xRight = Vector3.Dot(right.position - eye.position, right.right) / Depth(right);
+            float xLeft = Vector3.Dot(left.position - eye.position, left.right) / Depth(left);
+            Assert.That(xRight, Is.InRange(0.01f, 0.301f));
+            Assert.AreEqual(-xRight, xLeft, 0.001f);
+            Assert.Greater(xRight - angularWidth * 0.5f, 0f);
+            right.Find("ExperimentPage/LumenSlider").GetComponent<Slider>().value = 0.6f;
+            root.position += new Vector3(2f, -5f, 80f);
+            yield return null;
+            Assert.Less(Depth(right), 1.39f);
+            Assert.AreEqual(angularWidth, right.rect.width * right.lossyScale.x / Depth(right), 0.001f);
+            var corners = new Vector3[4];
+            foreach (var panel in new[] { left, right })
+            {
+                Assert.Greater(Depth(panel), 0.65f);
+                panel.GetWorldCorners(corners);
+                foreach (var p in corners)
+                {
+                    Assert.That(p.z, Is.InRange(0.09f, 59.91f));
+                    Assert.Less(new Vector2(p.x, p.y).magnitude, 1.30f);
+                }
+            }
+        }
+
+        [UnityTest]
         public IEnumerator VesselMicroWorld_LoadsAndHasCoreObjects()
         {
             SceneManager.LoadScene("VesselMicroWorld");
@@ -550,7 +768,7 @@ namespace VesselExplorer.Tests
             Assert.NotNull(GameObject.Find("Pcsk9Sample"), "PCSK9 knowledge object");
             Assert.NotNull(GameObject.Find("Macrophage1"), "macrophage knowledge object");
             Assert.NotNull(GameObject.Find("PhysioExperiment"), "physio experiment controller");
-            Assert.NotNull(GameObject.Find("TubeFloor"), "floor collider so gravity lands inside the vessel");
+            Assert.NotNull(GameObject.Find("TubeFloor"), "backup floor collider inside the vessel");
             var floor = GameObject.Find("TubeFloor").GetComponent<BoxCollider>().bounds;
             var inner = GameObject.Find("Endothelium").GetComponent<MeshRenderer>().bounds;
             foreach (var name in new[] { "InletStop", "OutletStop" })

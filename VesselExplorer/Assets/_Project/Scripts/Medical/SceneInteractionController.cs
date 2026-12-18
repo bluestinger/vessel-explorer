@@ -30,9 +30,9 @@ namespace VesselExplorer.Medical
         {
             if (experimentTab != null && controlsTab != null && settingsTab != null)
             {
-                experimentTab.onClick.AddListener(() => ShowPage(experimentTab));
-                controlsTab.onClick.AddListener(() => ShowPage(controlsTab));
-                settingsTab.onClick.AddListener(() => ShowPage(settingsTab));
+                BindTab(experimentTab);
+                BindTab(controlsTab);
+                BindTab(settingsTab);
                 ShowPage(experimentTab);
             }
             if (stateToggle != null)
@@ -45,6 +45,16 @@ namespace VesselExplorer.Medical
                 demoButton.onClick.AddListener(() => macroPhageDemo?.RunDemo());
             if (hidePanelButton != null)
                 hidePanelButton.onClick.AddListener(() => infoBubble?.Hide());
+        }
+
+        void BindTab(Button tab)
+        {
+            tab.gameObject.AddComponent<VesselTabPress>();
+            tab.onClick.AddListener(() =>
+            {
+                ShowPage(tab);
+                Debug.Log($"[VesselTabs] selected={tab.name}");
+            });
         }
 
         void ShowPage(Button active)

@@ -2366,7 +2366,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 1717954561962503726, guid: f6336ac4ac8b4d34bc5072418cdc62a0, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -2.5
+      value: -1.5
       objectReference: {fileID: 0}
     - target: {fileID: 1717954561962503726, guid: f6336ac4ac8b4d34bc5072418cdc62a0, type: 3}
       propertyPath: m_LocalPosition.z
@@ -12914,8 +12914,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::VesselExplorer.Medical.FaceCamera
   followPosition: 1
-  offset: {x: 0.46, y: 0.36, z: 0.82}
-  refaceAngleDegrees: 50
+  offset: {x: 0, y: 0, z: 1.4}
+  refaceAngleDegrees: 30
   dock: 2
 --- !u!224 &904568492
 RectTransform:
@@ -18853,8 +18853,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::VesselExplorer.Medical.VesselContainment
   xrOrigin: {fileID: 288967813}
   xrCamera: {fileID: 288967811}
-  maxCameraRadius: 2.5
-  maxCameraHeight: 2.3
+  maxCameraRadius: 0.85
   zMin: 1
   zMax: 59
 --- !u!114 &1094810858
@@ -31724,7 +31723,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::VesselExplorer.Medical.FaceCamera
   followPosition: 1
-  offset: {x: 0, y: -0.315, z: 1.05}
+  offset: {x: 0, y: -0.35, z: 1.3}
   refaceAngleDegrees: 25
 --- !u!224 &1672334907
 RectTransform:
@@ -38010,8 +38009,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::VesselExplorer.Medical.FaceCamera
   followPosition: 1
-  offset: {x: -0.46, y: 0.41, z: 0.82}
-  refaceAngleDegrees: 50
+  offset: {x: 0, y: 0, z: 1.4}
+  refaceAngleDegrees: 30
   dock: 1
 --- !u!1 &1851055944
 GameObject:

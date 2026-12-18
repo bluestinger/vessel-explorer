@@ -15,6 +15,9 @@ namespace VesselExplorer.Medical
     public class FaceCamera : MonoBehaviour
     {
         public enum Dock { Free, UpperLeft, UpperRight }
+        public const float VesselPanelDepth = 1.4f;
+        const float OuterEdge = 0.515f;
+        const float TopEdge = 0.32f;
         public Dock dock;
         public BoxCollider followFloor; // Optional clearance for a following world-space canvas.
         public bool followPosition = false;
@@ -23,10 +26,19 @@ namespace VesselExplorer.Medical
 
         Transform _camera;
         Camera _view;
+        VesselContainment _vessel;
+        Vector3 _baseScale;
         float _anchorYaw;
         bool _anchored;
 
         void OnEnable() => _anchored = false; // 重新显示/激活时立即面向用户
+
+        void Start()
+        {
+            if (!followPosition || !(transform is RectTransform)) return;
+            _vessel = GetComponentInParent<VesselContainment>();
+            _baseScale = transform.localScale;
+        }
 
         void LateUpdate()
         {
@@ -64,16 +76,16 @@ namespace VesselExplorer.Medical
             return Mathf.Atan2(-toCam.x, -toCam.z) * Mathf.Rad2Deg;
         }
 
-        // Fit the two corners to the visible frustum. Use one width for both
+        // Keep a clear central sight line between the two panels. Use one width for both
         // panels and align their top edges. Only yaw recentres, so looking up
         // at a slider doesn't move the panel out of reach.
         public static Vector3 CornerOffset(Dock corner, float depth, Vector2 size,
             float verticalFov, float aspect, out float scale)
         {
             float halfY = Mathf.Tan(verticalFov * 0.5f * Mathf.Deg2Rad);
-            float outer = Mathf.Min(0.86f, halfY * aspect * 0.90f);
-            float top = Mathf.Min(0.68f, halfY * 0.88f);
-            float width = Mathf.Min(0.60f, Mathf.Min(outer * 0.72f, top * 1.12f));
+            float outer = Mathf.Min(OuterEdge, halfY * aspect * 0.86f);
+            float top = Mathf.Min(TopEdge, halfY * 0.82f);
+            float width = Mathf.Min(0.44f, Mathf.Min(outer * 0.85f, top * 1.38f));
             scale = width * depth / size.x;
             float x = (outer - width * 0.5f) * depth;
             return new Vector3(corner == Dock.UpperLeft ? -x : x, top * depth - size.y * scale * 0.5f, depth);
@@ -85,11 +97,24 @@ namespace VesselExplorer.Medical
             if (followPosition)
             {
                 var local = offset;
+                // Include the grab handles above the canvases. Scale with depth so
+                // turning near a cap never enlarges the UI or moves a slider on screen.
+                float depth = _vessel != null
+                    ? _vessel.Bounds.PanelDepth(_camera.position - _vessel.transform.position,
+                        q * Vector3.forward, offset.z, OuterEdge, dock == Dock.Free ? 0.50f : TopEdge + 0.05f)
+                    : offset.z;
                 if (dock != Dock.Free && transform is RectTransform rect)
                 {
-                    local = CornerOffset(dock, offset.z, rect.rect.size, _view.fieldOfView, _view.aspect, out var scale);
+                    local = CornerOffset(dock, depth, rect.rect.size, _view.fieldOfView, _view.aspect, out var scale);
                     var desired = Vector3.one * scale;
                     if (rect.localScale != desired) rect.localScale = desired;
+                }
+                else if (_vessel != null && offset.z > 0f)
+                {
+                    float ratio = depth / offset.z;
+                    local *= ratio;
+                    var desired = _baseScale * ratio;
+                    if (transform.localScale != desired) transform.localScale = desired;
                 }
                 var target = _camera.position + q * local;
                 if (followFloor != null && transform is RectTransform canvas)

@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.XR.Interaction.Toolkit.Locomotion.Gravity;
 
 namespace VesselExplorer.Medical
 {
@@ -9,20 +10,18 @@ namespace VesselExplorer.Medical
     {
         public Transform xrOrigin;
         public Camera xrCamera;
-        public float maxCameraRadius = 2.5f;
-        public float maxCameraHeight = 2.3f;
+        public float maxCameraRadius = 0.85f;
         public float zMin = 1.0f;
         public float zMax = 59.0f;
 
         Vector3 _spawnPos;
         Quaternion _spawnRot;
         Transform _lining;
-        BoxCollider _floor;
         float _length;
+        bool _report = true;
 
         void Awake()
         {
-            _floor = transform.Find("TubeFloor")?.GetComponent<BoxCollider>();
             _lining = transform.Find("Endothelium");
             var mesh = _lining?.GetComponent<MeshFilter>()?.sharedMesh;
             if (mesh == null) return;
@@ -52,8 +51,14 @@ namespace VesselExplorer.Medical
             {
                 _spawnPos = xrOrigin.position;
                 _spawnRot = xrOrigin.rotation;
+                // The same prefab is used in the lab. Only this instance floats.
+                foreach (var gravity in xrOrigin.GetComponentsInChildren<GravityProvider>(true))
+                    gravity.useGravity = false;
             }
         }
+
+        void OnEnable() => Application.onBeforeRender += ConstrainView;
+        void OnDisable() => Application.onBeforeRender -= ConstrainView;
 
         void Update()
         {
@@ -71,46 +76,86 @@ namespace VesselExplorer.Medical
                                   : Mathf.Clamp(headZ, min, max) - headZ;
         }
 
-        void LateUpdate()
+        public LumenBounds Bounds => new LumenBounds(_length,
+            _lining != null ? Mathf.Min(_lining.localScale.x, _lining.localScale.y) : 1f);
+
+        void LateUpdate() => ConstrainView();
+
+        // Apply again after late tracking updates and before XRI updates the rays.
+        [BeforeRenderOrder(90)]
+        void ConstrainView()
         {
-            if (xrOrigin == null) return;
-            var origin = xrOrigin.position;
-            var head = xrCamera != null ? xrCamera.transform.position : origin;
+            if (xrOrigin == null || xrCamera == null) return;
+            var center = transform.position;
+            var origin = xrOrigin.position - center;
+            var head = xrCamera.transform.position - center;
             float dz = AxialCorrection(origin.z, head.z, zMin, zMax);
-            var target = origin + new Vector3(0f, 0f, dz);
 
-            if (xrCamera != null)
+            // Constrain the eye, not the feet. Moving the common rig preserves the
+            // tracked poses of the headset and both hands, including after a teleport.
+            var correction = Bounds.OnCenterPlane(head + Vector3.forward * dz, maxCameraRadius) - head;
+            if (correction != Vector3.zero) xrOrigin.position += correction;
+            if (_report)
             {
-                // Leave clearance for the taper, ridges and the camera near plane.
-                float radius = maxCameraRadius;
-                if (_lining != null && _length > 0f)
-                {
-                    float t = Mathf.Clamp01((head.z + dz) / _length);
-                    float scale = Mathf.Min(_lining.localScale.x, _lining.localScale.y);
-                    radius = Mathf.Min(radius, Mathf.Lerp(2.50f, 2.20f, t) * scale - 0.10f);
-                }
-                var xy = Vector2.ClampMagnitude(new Vector2(head.x, head.y), Mathf.Max(0f, radius));
-                target.x += xy.x - head.x;
-                target.y += Mathf.Min(xy.y, maxCameraHeight) - head.y;
+                Debug.Log($"[VesselView] tracked={head.y - origin.y:F2} eye={xrCamera.transform.position:F2}");
+                _report = false;
             }
-
-            // Recover a missed physics step without disturbing normal floor contact.
-            if (_floor != null && target.y < _floor.bounds.min.y)
-                target.y = _floor.bounds.max.y;
-            if (target != origin) xrOrigin.position = target;
         }
 
         public void ResetView()
         {
             if (xrOrigin == null) return;
-            xrOrigin.position = _spawnPos;
-            xrOrigin.rotation = _spawnRot;
+            xrOrigin.SetPositionAndRotation(_spawnPos, _spawnRot);
             if (xrCamera != null)
             {
-                var t = xrCamera.transform;
-                t.localPosition = Vector3.zero;
-                t.localRotation = Quaternion.identity;
+                var eye = xrCamera.transform.position;
+                xrOrigin.position += new Vector3(_spawnPos.x - eye.x, transform.position.y - eye.y, _spawnPos.z - eye.z);
             }
+            _report = true;
+            ConstrainView();
+        }
+    }
+
+    /// <summary>Geometry relative to the vessel axis for the current lumen setting.</summary>
+    public readonly struct LumenBounds
+    {
+        readonly float _length, _scale;
+
+        public LumenBounds(float length, float scale)
+        {
+            _length = length;
+            _scale = scale;
+        }
+
+        public Vector3 OnCenterPlane(Vector3 eye, float maxLateral)
+        {
+            // Reserve space for both the near plane and the floating panels.
+            float lateral = Mathf.Clamp(ClearRadius(eye.z) - 1f, 0f, maxLateral);
+            return new Vector3(Mathf.Clamp(eye.x, -lateral, lateral), 0f, eye.z);
+        }
+
+        // Conservative inner radius in metres, including the taper and the lumen slider.
+        float ClearRadius(float z)
+        {
+            float t = _length > 0f ? z / _length : 1f;
+            return Mathf.Max(0f, Mathf.Lerp(2.50f, 2.20f, t) * _scale - 0.10f);
+        }
+
+        // Limit the whole pair together. A turn can put either outer corner closer
+        // to the wall or a cap than the centre of its panel.
+        public float PanelDepth(Vector3 eye, Vector3 forward, float requested, float outer, float top)
+        {
+            if (_length <= 0f) return requested;
+            float side = Mathf.Abs(forward.x);
+            float reachX = side + outer * Mathf.Abs(forward.z);
+            float reachZ = forward.z + outer * side;
+            float backZ = -forward.z + outer * side;
+            float radius = ClearRadius(eye.z + requested * Mathf.Max(0f, reachZ));
+            float clearance = radius - Mathf.Abs(eye.x);
+            float depth = Mathf.Min(requested, clearance / new Vector2(reachX, top).magnitude);
+            if (reachZ > 0f) depth = Mathf.Min(depth, (_length - eye.z - 0.10f) / reachZ);
+            if (backZ > 0f) depth = Mathf.Min(depth, (eye.z - 0.10f) / backZ);
+            return Mathf.Max(0f, depth);
         }
     }
 }
