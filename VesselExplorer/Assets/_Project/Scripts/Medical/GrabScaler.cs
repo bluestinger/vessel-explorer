@@ -8,8 +8,8 @@ namespace VesselExplorer.Medical
 {
     /// <summary>
     /// 放大/缩小 (demo.md 场景2): while the object is grabbed, push either
-    /// thumbstick up/down to scale it. Scaling is RELATIVE to the scale at grab
-    /// start so authored non-uniform shapes (e.g. the elongated PCSK9) survive.
+    /// thumbstick up/down to scale it. Keep the original proportions and cap
+    /// total magnification across repeated grabs.
     /// </summary>
     public class GrabScaler : MonoBehaviour
     {
@@ -18,19 +18,23 @@ namespace VesselExplorer.Medical
         public float minRatio = 0.4f;
         public float maxRatio = 2.5f;
 
-        Vector3 _grabScale = Vector3.one;
+        Vector3 _originalScale;
         float _ratio = 1f;
 
         void Awake()
         {
             if (grab == null) grab = GetComponent<XRGrabInteractable>();
-            if (grab != null) grab.selectEntered.AddListener(_ => BeginGrab());
+            _originalScale = transform.localScale;
+            if (grab != null)
+            {
+                grab.trackScale = false;
+                grab.selectEntered.AddListener(_ => BeginGrab());
+            }
         }
 
         void BeginGrab()
         {
-            _grabScale = transform.localScale;
-            _ratio = 1f;
+            _ratio = transform.localScale.magnitude / Mathf.Max(_originalScale.magnitude, 1e-6f);
         }
 
         void Update()
@@ -48,7 +52,7 @@ namespace VesselExplorer.Medical
 
             var factor = 1f + Mathf.Clamp(y, -1f, 1f) * scaleSpeed * Time.deltaTime;
             _ratio = Mathf.Clamp(_ratio * factor, minRatio, maxRatio);
-            transform.localScale = _grabScale * _ratio;
+            transform.localScale = _originalScale * _ratio;
         }
     }
 }

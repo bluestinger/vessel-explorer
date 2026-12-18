@@ -66,6 +66,13 @@ namespace VesselExplorer.Gameplay
             ChallengeCorrect = challengeCorrect;
         }
 
+        // A restored score belongs to the previous report. Keep all exploration progress.
+        public void BeginChallenge()
+        {
+            ChallengeTotal = 0;
+            ChallengeCorrect = 0;
+        }
+
         public void RecordChallenge(bool correct)
         {
             ChallengeTotal++;

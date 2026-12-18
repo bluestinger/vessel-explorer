@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using NUnit.Framework;
+using TMPro;
 using Unity.XR.CoreUtils;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -391,6 +392,15 @@ namespace VesselExplorer.Tests
                     Assert.Less(Vector3.Distance(hand.position, ray.position), 0.01f);
                     Assert.Less(Vector3.Distance(hand.position, model.position), 0.07f);
                 }
+                // Offscreen raw poses should continue moving after the initial correction.
+                foreach (var hand in new[] { left, right })
+                {
+                    var placed = hand.position;
+                    hand.localPosition += Vector3.right * .02f;
+                    preview.SendMessage("UpdateGrips");
+                    Assert.AreEqual(.02f, Vector3.Distance(placed, hand.position), .002f, hand.name);
+                    Assert.Less(Vector3.Distance(hand.position, hand.Find("Near-Far Interactor").position), .01f);
+                }
                 Assert.Less(Quaternion.Angle(rotation, right.localRotation), 0.1f);
                 var valid = camera.ViewportToWorldPoint(new Vector3(0.64f, 0.45f, 0.5f));
                 right.localPosition = space.InverseTransformPoint(valid);
@@ -477,6 +487,300 @@ namespace VesselExplorer.Tests
             yield return null;
             Assert.IsNull(GameObject.Find("VesselAmbience"));
             Assert.AreEqual("VesselOverture", opening.clip.name);
+        }
+
+        [UnityTest]
+        public IEnumerator EmulatorNavigation_StepsInFourDirectionsAndRecallsHiddenPanels()
+        {
+            var enter = System.Type.GetType("VesselExplorer.Core.SceneFlowController, Assembly-CSharp", true);
+            enter.GetMethod("EnterArteryWorld").Invoke(null, null);
+            yield return null;
+            yield return null;
+            yield return null;
+            var env = GameObject.Find("VesselEnvironment").transform;
+            var rig = Object.FindFirstObjectByType<XROrigin>();
+            var eye = rig.Camera.transform;
+            var type = System.Type.GetType("VesselExplorer.Core.EmulatorControllerView, Assembly-CSharp", true);
+            Assert.IsNull(env.Find("EmulatorNavigation"));
+            var preview = (Behaviour)rig.gameObject.AddComponent(type);
+            yield return null;
+            yield return null;
+            var toolbar = env.Find("EmulatorNavigation");
+            Assert.NotNull(toolbar);
+            var tasks = env.Find("QuestPanel");
+            var controls = env.Find("ArteryPanel");
+            var knowledge = env.Find("InfoBubble");
+            void Press(string key)
+            {
+                Canvas.ForceUpdateCanvases();
+                var button = toolbar.Find(key == "Menu" ? key : "Actions/" + key).GetComponent<Button>();
+                Assert.IsTrue(button.isActiveAndEnabled, key);
+                var point = rig.Camera.WorldToViewportPoint(button.transform.position);
+                Assert.That(point.x, Is.InRange(0f, 1f), key);
+                Assert.That(point.y, Is.InRange(0f, 1f), key);
+                var start = eye.TransformPoint(.17f, -.08f, .2f);
+                var target = button.transform.position;
+                var pointer = new TrackedDeviceEventData(EventSystem.current)
+                {
+                    pointerId = -100, button = PointerEventData.InputButton.Left, layerMask = ~0,
+                    rayPoints = new List<Vector3> { start, target + (target - start).normalized * .04f }
+                };
+                var hits = new List<RaycastResult>();
+                EventSystem.current.RaycastAll(pointer, hits);
+                Assert.IsNotEmpty(hits, key);
+                Assert.AreSame(button.gameObject, hits[0].gameObject, key);
+                pointer.pointerCurrentRaycast = hits[0];
+                pointer.position = hits[0].screenPosition;
+                ExecuteEvents.Execute(button.gameObject, pointer, ExecuteEvents.pointerDownHandler);
+                ExecuteEvents.Execute(button.gameObject, pointer, ExecuteEvents.pointerUpHandler);
+            }
+            Press("Menu");
+            yield return null;
+            var start = eye.position;
+            Press("Forward");
+            Assert.AreEqual(start.z + .75f, eye.position.z, .02f);
+            yield return null;
+            Press("Back");
+            Assert.AreEqual(start.z, eye.position.z, .02f);
+            yield return null;
+            Press("Left");
+            Assert.AreEqual(start.x - .3f, eye.position.x, .02f);
+            yield return null;
+            Press("Right");
+            Assert.Less(Vector3.Distance(start, eye.position), .02f);
+            yield return null;
+            Press("Tasks");
+            Press("Controls");
+            Assert.IsFalse(tasks.gameObject.activeSelf || controls.gameObject.activeSelf);
+            Assert.IsTrue(toolbar.gameObject.activeInHierarchy);
+            yield return null;
+            Press("Tasks");
+            Press("Controls");
+            Assert.IsTrue(tasks.gameObject.activeInHierarchy && controls.gameObject.activeInHierarchy);
+            Press("Knowledge");
+            yield return null;
+            Assert.IsTrue(knowledge.gameObject.activeSelf);
+            Assert.IsNotEmpty(knowledge.Find("Body").GetComponent<TMP_Text>().text);
+            Press("Knowledge");
+            Assert.IsFalse(knowledge.gameObject.activeSelf);
+            Press("Forward");
+            yield return null;
+            Press("Reset");
+            yield return null;
+            Assert.Less(Vector3.Distance(start, eye.position), .02f);
+            GameObject.Find("QuestFlow").SendMessage("BeginChallengeSequence");
+            yield return null;
+            Assert.IsFalse(toolbar.gameObject.activeSelf);
+            preview.enabled = false;
+            Assert.IsFalse(toolbar.gameObject.activeSelf);
+            enter.GetMethod("ReturnToLab").Invoke(null, null);
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator VesselSamples_AdvanceInOrder_AndRestoreCurrentQuest()
+        {
+            const string progress = "ve.completedQuests", mastered = "ve.masteredNodes", score = "ve.challenge";
+            bool hadProgress = PlayerPrefs.HasKey(progress), hadMastered = PlayerPrefs.HasKey(mastered);
+            bool hadScore = PlayerPrefs.HasKey(score);
+            string oldProgress = PlayerPrefs.GetString(progress), oldMastered = PlayerPrefs.GetString(mastered);
+            int oldScore = PlayerPrefs.GetInt(score);
+            try
+            {
+                PlayerPrefs.SetString(progress, "q_plaque");
+                PlayerPrefs.SetString(mastered, "q_plaque,plaque,pcsk9");
+                var enter = System.Type.GetType("VesselExplorer.Core.SceneFlowController, Assembly-CSharp", true)
+                    .GetMethod("EnterArteryWorld");
+                enter.Invoke(null, null);
+                yield return null;
+                yield return null;
+                yield return null;
+                var env = GameObject.Find("VesselEnvironment").transform;
+                var hand = Object.FindFirstObjectByType<XROrigin>().CameraFloorOffsetObject.transform.Find("Right Controller");
+                hand.gameObject.SetActive(true);
+                var ray = hand.GetComponentInChildren<NearFarInteractor>(true);
+                var ldl = env.Find("LdlSample").GetComponent<XRGrabInteractable>();
+                var protein = env.Find("Pcsk9Sample").GetComponent<XRGrabInteractable>();
+                var row = env.Find("QuestPanel/Row2").GetComponent<TMP_Text>();
+                var count = env.Find("QuestPanel/ScoreLine").GetComponent<TMP_Text>();
+                void Grab(XRGrabInteractable specimen)
+                {
+                    ray.StartManualInteraction((IXRSelectInteractable)specimen);
+                    Assert.IsTrue(specimen.isSelected);
+                    ray.EndManualInteraction();
+                }
+                Grab(protein);
+                StringAssert.Contains("1 / 5", count.text);
+                Grab(ldl);
+                StringAssert.StartsWith("当前", row.text);
+                StringAssert.Contains("2 / 5", count.text);
+                Assert.AreEqual("q_plaque,q_ldl", PlayerPrefs.GetString(progress));
+                Grab(ldl);
+                StringAssert.Contains("2 / 5", count.text);
+                Grab(protein);
+                StringAssert.StartsWith("完成", row.text);
+                StringAssert.Contains("3 / 5", count.text);
+                Assert.AreEqual("q_plaque,q_ldl,q_pcsk9", PlayerPrefs.GetString(progress));
+
+                var exercise = env.Find("ArteryPanel/ExperimentPage/ExerciseSlider").GetComponent<Slider>();
+                exercise.value = .8f; // Trying the slider early cannot finish the demo.
+                StringAssert.Contains("3 / 5", count.text);
+                env.Find("MacroPhageDemo").SendMessage("RunDemo");
+                yield return new WaitForSeconds(2.8f);
+                StringAssert.Contains("4 / 5", count.text);
+                exercise.value = .9f;
+                Assert.IsFalse(env.Find("ChallengePanel").gameObject.activeSelf);
+                exercise.value = .3f;
+                exercise.value = .7f;
+                Assert.IsTrue(env.Find("ChallengePanel").gameObject.activeSelf);
+                Assert.AreEqual("q_plaque,q_ldl,q_pcsk9,q_demo,q_exercise", PlayerPrefs.GetString(progress));
+
+                // Simulate the previous build's one-step-behind save. An entity visit
+                // is insufficient, but q_ldl in the score history proves completion.
+                PlayerPrefs.SetString(progress, "q_plaque");
+                PlayerPrefs.SetString(mastered, "q_plaque,plaque,ldl_particle,q_ldl,pcsk9");
+                enter.Invoke(null, null);
+                yield return null;
+                yield return null;
+                yield return null;
+                row = GameObject.Find("VesselEnvironment/QuestPanel/Row2").GetComponent<TMP_Text>();
+                StringAssert.StartsWith("当前", row.text);
+                Assert.AreEqual("q_plaque,q_ldl", PlayerPrefs.GetString(progress));
+            }
+            finally
+            {
+                if (hadProgress) PlayerPrefs.SetString(progress, oldProgress); else PlayerPrefs.DeleteKey(progress);
+                if (hadMastered) PlayerPrefs.SetString(mastered, oldMastered); else PlayerPrefs.DeleteKey(mastered);
+                if (hadScore) PlayerPrefs.SetInt(score, oldScore); else PlayerPrefs.DeleteKey(score);
+                PlayerPrefs.Save();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator InfoBubble_FitsWrappedTextAndShrinksWithoutRelatedItems()
+        {
+            var enter = System.Type.GetType("VesselExplorer.Core.SceneFlowController, Assembly-CSharp", true);
+            enter.GetMethod("EnterArteryWorld").Invoke(null, null);
+            yield return null;
+            yield return null;
+            yield return null;
+            var env = GameObject.Find("VesselEnvironment").transform;
+            var panel = (RectTransform)env.Find("InfoBubble");
+            var bg = (RectTransform)panel.Find("Background");
+            var handle = panel.Find("GrabHandle");
+            var title = panel.Find("Title").GetComponent<TMP_Text>();
+            var body = panel.Find("Body").GetComponent<TMP_Text>();
+            var related = panel.Find("Related").GetComponent<TMP_Text>();
+            var close = (RectTransform)panel.Find("CloseButton");
+            var bubble = panel.GetComponent("InfoBubble");
+            // Invoke just the knowledge-card listener to avoid scoring simulated selections.
+            var select = bubble.GetType().GetMethod("OnSelected",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            var eventType = select.GetParameters()[0].ParameterType;
+            float Bottom(RectTransform rect) => rect.localPosition.y + rect.rect.yMin;
+            float Top(RectTransform rect) => rect.localPosition.y + rect.rect.yMax;
+            float Show(string id)
+            {
+                var evt = System.Activator.CreateInstance(eventType);
+                eventType.GetField("EntityId").SetValue(evt, id);
+                select.Invoke(bubble, new[] { evt });
+                Assert.IsTrue(panel.gameObject.activeSelf);
+                Assert.AreEqual(panel.rect.height, bg.rect.height, .01f);
+                Assert.Greater(handle.localPosition.y, Top(bg));
+                Assert.Greater(Bottom(close), Top(body.rectTransform));
+                Assert.Greater(Bottom(title.rectTransform), Top(body.rectTransform));
+                Assert.GreaterOrEqual(Bottom(body.rectTransform), Top(related.rectTransform) - .01f);
+                Assert.Greater(Bottom(related.rectTransform) - Bottom(bg), 16f);
+                foreach (var label in new[] { title, body, related })
+                {
+                    if (string.IsNullOrEmpty(label.text)) continue;
+                    label.ForceMeshUpdate();
+                    Assert.IsFalse(label.isTextTruncated, id);
+                    Assert.Greater(label.textInfo.characterCount, 0, id);
+                    var bottom = label.rectTransform.localPosition.y + label.textBounds.min.y;
+                    Assert.Greater(bottom, Bottom(bg) + 8f, id);
+                }
+                return bg.rect.height;
+            }
+            float initial = Show("ldl_particle");
+            StringAssert.Contains("内皮功能障碍", related.text);
+            Assert.GreaterOrEqual(related.textInfo.lineCount, 7);
+            float header = Top(close);
+            var width = body.rectTransform.rect.width;
+            body.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width * .7f);
+            Assert.Greater(Show("ldl_particle"), initial);
+            body.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width);
+            Assert.Less(Show("red_blood_cell"), initial);
+            Assert.AreEqual(0f, related.rectTransform.rect.height, .01f);
+            Assert.AreEqual(header, Top(close), .01f);
+            Show("pcsk9");
+            bubble.SendMessage("ResetPanel");
+            Assert.AreEqual(initial, Show("ldl_particle"), .01f);
+        }
+
+        [UnityTest]
+        public IEnumerator VesselBounds_ContainSamplesPanelsAndBloodFlow_AfterNarrowing()
+        {
+            SceneManager.LoadScene("VesselMicroWorld");
+            yield return null;
+            yield return null;
+            var env = GameObject.Find("VesselEnvironment").transform;
+            var ldl = env.Find("LdlSample");
+            var protein = env.Find("Pcsk9Sample");
+            var homeLdl = ldl.position;
+            var homeProtein = protein.position;
+            var lumen = env.Find("ArteryPanel/ExperimentPage/LumenSlider").GetComponent<Slider>();
+            lumen.value = .6f;
+            var quest = env.Find("QuestPanel");
+            var face = quest.GetComponent("FaceCamera");
+            face.GetType().GetField("followPosition").SetValue(face, false);
+            quest.position = new Vector3(-10, 10, 100);
+            ldl.position = new Vector3(6, 8, -20);
+            protein.position = new Vector3(-7, -8, 90);
+            var flow = env.Find("BloodFlow").GetComponentsInChildren<ParticleSystem>();
+            Assert.GreaterOrEqual(flow.Length, 2);
+            foreach (var stream in flow)
+            {
+                stream.Pause();
+                stream.SetParticles(new[] { new ParticleSystem.Particle {
+                    position = new Vector3(7, 8, 40), startLifetime = 5, remainingLifetime = 5
+                } }, 1);
+            }
+            yield return null;
+            foreach (var item in new[] { ldl, protein })
+            {
+                var sphere = item.GetComponent<SphereCollider>();
+                var center = item.TransformPoint(sphere.center);
+                float radius = sphere.radius * item.lossyScale.x;
+                Assert.IsTrue(item.GetComponent<Rigidbody>().isKinematic);
+                Assert.IsFalse(item.GetComponent<XRGrabInteractable>().throwOnDetach);
+                Assert.That(center.z, Is.InRange(radius, 60f - radius));
+                Assert.Less(new Vector2(center.x, center.y).magnitude + radius, 1.5f);
+            }
+            Assert.Less(quest.position.z, 60f);
+            Assert.Less(new Vector2(quest.position.x, quest.position.y).magnitude, 1.4f);
+            foreach (var name in new[] { "Macrophage1", "Macrophage2", "FoamCell1" })
+            {
+                var cell = env.Find(name);
+                var center = cell.TransformPoint(cell.GetComponent<SphereCollider>().center);
+                Assert.Less(new Vector2(center.x, center.y).magnitude + cell.GetComponent<SphereCollider>().radius, 1.4f);
+            }
+            foreach (var stream in flow)
+            {
+                var particles = new ParticleSystem.Particle[1];
+                Assert.AreEqual(1, stream.GetParticles(particles));
+                var p = particles[0].position;
+                Assert.Less(new Vector2(p.x, p.y).magnitude, 1.2f);
+            }
+            var placed = ldl.position;
+            yield return new WaitForFixedUpdate();
+            yield return null;
+            Assert.Less(Vector3.Distance(placed, ldl.position), .001f);
+            lumen.value = 1f;
+            env.SendMessage("ResetView");
+            yield return null;
+            Assert.Less(Vector3.Distance(homeLdl, ldl.position), .001f);
+            Assert.Less(Vector3.Distance(homeProtein, protein.position), .001f);
         }
 
         [UnityTest]
@@ -653,21 +957,37 @@ namespace VesselExplorer.Tests
                 Assert.IsNull(GameObject.Find("GraphRoot"));
                 Assert.AreEqual(33, PlayerPrefs.GetInt(score));
                 Canvas.ForceUpdateCanvases();
-                var review = report.Find("MasteredLine").GetComponent<MaskableGraphic>();
-                var summary = (string)review.GetType().GetProperty("text").GetValue(review);
+                var review = report.Find("MasteredLine").GetComponent<TMP_Text>();
+                var summary = review.text;
                 StringAssert.DoesNotContain("_", summary);
                 foreach (var term in new[] { "LDL（低密度脂蛋白）", "LDL-C（低密度脂蛋白胆固醇）", "ApoB（载脂蛋白 B）",
                     "PCSK9（前蛋白转化酶", "LDL 受体", "泡沫细胞", "运动生理实验" })
                     StringAssert.Contains(term, summary);
                 Assert.AreEqual(1, System.Text.RegularExpressions.Regex.Matches(summary.Split('\n')[0], "斑块").Count);
-                var bounds = (Bounds)review.GetType().GetProperty("textBounds").GetValue(review);
+                var bounds = review.textBounds;
+                Assert.GreaterOrEqual(review.fontSize, 22f);
+                Assert.IsFalse(review.isTextTruncated);
                 Assert.Greater(bounds.size.y, 0f);
                 Assert.LessOrEqual(bounds.size.y, review.rectTransform.rect.height + 1f);
                 Assert.LessOrEqual(bounds.size.x, review.rectTransform.rect.width + 1f);
                 var camera = report.GetComponent<TrackedDeviceGraphicRaycaster>().eventCamera;
                 var toggle = report.Find("GraphToggle").GetComponent<Button>();
                 Vector3 View(Transform target) => camera.transform.InverseTransformPoint(target.position);
+                void CheckVisible(RectTransform card)
+                {
+                    var corners = new Vector3[4];
+                    card.GetWorldCorners(corners);
+                    foreach (var corner in corners)
+                    {
+                        var point = camera.WorldToViewportPoint(corner);
+                        Assert.That(point.x, Is.InRange(.01f, .99f), card.name);
+                        Assert.That(point.y, Is.InRange(.01f, .99f), card.name);
+                    }
+                }
                 Assert.AreEqual(0f, View(report).x, 0.01f);
+                CheckVisible(report);
+                float soloScale = report.localScale.x;
+                Assert.Greater(review.rectTransform.offsetMin.y, ((RectTransform)toggle.transform).offsetMax.y);
                 void Press()
                 {
                     Canvas.ForceUpdateCanvases();
@@ -696,6 +1016,28 @@ namespace VesselExplorer.Tests
                 Assert.AreEqual(-View(report).x, View(graph).x, 0.01f);
                 Assert.AreEqual(View(report).z, View(graph).z, 0.01f);
                 Assert.Greater(graph.anchoredPosition.x, report.rect.width);
+                CheckVisible(report);
+                CheckVisible(graph);
+                Assert.AreEqual(report.rect.size, graph.rect.size);
+                Assert.AreEqual("知识图谱", graph.Find("GraphTitle").GetComponent<TMP_Text>().text);
+                Assert.AreEqual("蓝色节点表示已探索", graph.Find("Legend").GetComponent<TMP_Text>().text);
+                var captions = new List<Rect>();
+                foreach (var label in graph.GetComponentsInChildren<TMP_Text>())
+                {
+                    label.ForceMeshUpdate();
+                    Assert.AreSame(review.font, label.font, label.name);
+                    Assert.IsFalse(label.isTextTruncated, label.name);
+                    Assert.AreEqual(label.text.Length, label.textInfo.characterCount, label.name);
+                    for (int i = 0; i < label.text.Length; i++)
+                        Assert.AreEqual(label.text[i], label.textInfo.characterInfo[i].character, label.name);
+                    Assert.LessOrEqual(label.textBounds.size.x, label.rectTransform.rect.width + 1f, label.name);
+                    var box = label.rectTransform.rect;
+                    box.center += label.rectTransform.anchoredPosition;
+                    Assert.IsTrue(graph.rect.Contains(box.min) && graph.rect.Contains(box.max), label.name);
+                    foreach (var other in captions) Assert.IsFalse(box.Overlaps(other), label.name);
+                    captions.Add(box);
+                }
+                Assert.AreEqual(16, captions.Count, "Title, legend, six entities, eight concepts");
                 Assert.NotNull(graph.Find("node_ldl_particle"));
                 Assert.AreEqual(new Color32(132, 216, 255, 255), (Color32)graph.Find("label_ldl_particle").GetComponent<Graphic>().color);
                 Assert.NotNull(graph.Find("label_LDL_C"));
@@ -707,6 +1049,7 @@ namespace VesselExplorer.Tests
                 yield return null;
                 Assert.IsFalse(graph.gameObject.activeSelf);
                 Assert.AreEqual(0f, View(report).x, 0.01f);
+                Assert.AreEqual(soloScale, report.localScale.x, .00001f);
                 Press();
                 yield return null;
                 Assert.AreSame(graph, report.Find("GraphRoot"));

@@ -14,6 +14,8 @@ PICO Space Program 2026 参赛项目 · Unity 6000.3.30f1 · PICO VR · 中文�
 
 **已在 PICO 模拟器安装 APK？** 选择右手柄，开启手柄按键模式。瞄准右侧红圈，按一次 `U` 或 `O` 直接进入。也可以按住任一键把蓝方块拖向红圈，看到「松手进入」再松开。未命中时方块自动归位。详见[方块抓取与按键排查](VesselExplorer/Documentation/PICO模拟器操作.md)。
 
+进入血管后，松开抓取，左手用 W/S/A/D，右手用 I/K/J/L 移动。也可用左手 Q 或右手 U 点击左下角「移动与面板」，分步移动、找回隐藏面板或复位。[手柄诊断和运行说明](VesselExplorer/README.md)
+
 ![PICO 模拟器中的 MedicalLab，左侧为指引面板，蓝色方块后方是进入血管的红色入口](VesselExplorer/Documentation/medical-lab.png)
 
 ## 微观世界的两个面板

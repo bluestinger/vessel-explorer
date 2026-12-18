@@ -26,6 +26,21 @@ namespace VesselExplorer.Gameplay
         public Binding[] bindings;
 
         readonly Dictionary<(InputDevice, string), ButtonControl> _xrButtons = new();
+        readonly HashSet<Key> _held = new();
+        QuestFlowController _flow;
+        [NonSerialized] public bool emulatorKeys;
+        public bool CanInteract => _flow == null ||
+            !(_flow.challengePanel != null && _flow.challengePanel.gameObject.activeInHierarchy ||
+              _flow.reportPanel != null && _flow.reportPanel.gameObject.activeInHierarchy);
+
+        void Awake() => _flow = FindFirstObjectByType<QuestFlowController>();
+
+        public bool Visible(Key key)
+        {
+            foreach (var b in bindings)
+                if (b.key == key && b.panel != null) return b.panel.activeSelf;
+            return false;
+        }
 
         void Update()
         {
@@ -33,28 +48,48 @@ namespace VesselExplorer.Gameplay
             foreach (var b in bindings)
             {
                 if (b.panel == null) continue;
-
-                bool pressed = false;
-                if (kb != null)
+                bool pressed = kb != null && kb[b.key].wasPressedThisFrame;
+                bool down = kb != null && kb[b.key].isPressed;
+                if (emulatorKeys && kb != null)
                 {
-                    var key = kb[b.key];
-                    if (key != null && key.wasPressedThisFrame) pressed = true;
+                    switch (b.key)
+                    {
+                        case Key.M: down |= kb.spaceKey.isPressed || kb.xKey.isPressed; break;
+                        case Key.N: down |= kb.deleteKey.isPressed || kb.backspaceKey.isPressed || kb.zKey.isPressed; break;
+                        case Key.B: down |= kb.yKey.isPressed; break;
+                    }
                 }
-                if (!pressed && !string.IsNullOrEmpty(b.xrButton) && XrButtonPressed(b.xrButton))
-                    pressed = true;
-                if (!pressed) continue;
-
-                var showing = !b.panel.activeSelf;
-                // Let users reach Settings even after leaving a window behind.
-                if (showing && b.panel.TryGetComponent<Medical.FaceCamera>(out var face))
-                    face.Recall();
-                b.panel.SetActive(showing);
-                SyncUserHidden(b.panel, showing);
-                Debug.Log($"[Hotkeys] {b.key}/{b.xrButton} → {(showing ? "显示" : "隐藏")} {b.panel.name}");
+                if (!string.IsNullOrEmpty(b.xrButton)) down |= XrButtonDown(b.xrButton, ref pressed);
+                // A single press may be reported by both the keyboard and the controller.
+                if ((down || pressed) && _held.Add(b.key)) Toggle(b.key);
+                if (!down && !pressed) _held.Remove(b.key);
             }
         }
 
-        bool XrButtonPressed(string controlName)
+        public void Toggle(Key key)
+        {
+            if (!CanInteract) return;
+            foreach (var b in bindings)
+            {
+                if (b.key != key || b.panel == null) continue;
+                bool showing = !b.panel.activeSelf;
+                if (b.panel.TryGetComponent<Medical.InfoBubble>(out var bubble))
+                {
+                    if (showing) bubble.Recall();
+                    else bubble.Hide();
+                }
+                else
+                {
+                    if (showing && b.panel.TryGetComponent<Medical.FaceCamera>(out var face)) face.Recall();
+                    if (b.panel.TryGetComponent<QuestPanelUI>(out var quest)) quest.userHidden = !showing;
+                    b.panel.SetActive(showing);
+                }
+                Debug.Log($"[Hotkeys] {b.key}/{b.xrButton} → {(showing ? "显示" : "隐藏")} {b.panel.name}");
+                return;
+            }
+        }
+
+        bool XrButtonDown(string controlName, ref bool pressed)
         {
             foreach (var device in InputSystem.devices)
             {
@@ -65,18 +100,21 @@ namespace VesselExplorer.Gameplay
                     button = device.TryGetChildControl<ButtonControl>(controlName);
                     _xrButtons[key] = button;
                 }
-                if (button != null && button.wasPressedThisFrame) return true;
+                if (button == null) continue;
+                pressed |= button.wasPressedThisFrame;
+                if (button.isPressed) return true;
             }
-            return false;
-        }
-
-        // 手动隐藏后, 流程刷新不得强制弹回(QuestPanelUI/InfoBubble.userHidden)。
-        static void SyncUserHidden(GameObject panel, bool showing)
-        {
-            foreach (var qp in panel.GetComponentsInChildren<QuestPanelUI>(true))
-                qp.userHidden = !showing;
-            foreach (var ib in panel.GetComponentsInChildren<Medical.InfoBubble>(true))
-                ib.userHidden = !showing;
+            // Some PICO layouts only expose these buttons through Unity XR feature usages.
+            var feature = controlName switch
+            {
+                "primaryButton" => UnityEngine.XR.CommonUsages.primaryButton,
+                "secondaryButton" => UnityEngine.XR.CommonUsages.secondaryButton,
+                "primary2DAxisClick" => UnityEngine.XR.CommonUsages.primary2DAxisClick,
+                _ => new UnityEngine.XR.InputFeatureUsage<bool>(controlName)
+            };
+            return Down(UnityEngine.XR.XRNode.LeftHand) || Down(UnityEngine.XR.XRNode.RightHand);
+            bool Down(UnityEngine.XR.XRNode hand) =>
+                UnityEngine.XR.InputDevices.GetDeviceAtXRNode(hand).TryGetFeatureValue(feature, out var held) && held;
         }
     }
 }

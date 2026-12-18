@@ -44,6 +44,7 @@ namespace VesselExplorer.Gameplay
         {
             CurrentIndex = 0;
             CorrectCount = 0;
+            score?.BeginChallenge();
             Finished = false;
             CoreSystems.Ensure().SetState(AppState.ChallengeRoom);
             ShowCurrent();

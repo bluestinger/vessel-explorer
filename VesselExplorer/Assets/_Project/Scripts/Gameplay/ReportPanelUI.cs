@@ -28,14 +28,15 @@ namespace VesselExplorer.Gameplay
         {
             if (_wired) return;
             _wired = true;
+            LayoutReport();
             if (graph != null && returnButton != null)
             {
                 // Clone the styled control before wiring up the navigation actions.
                 _toggle = Instantiate(returnButton, transform, false);
                 _toggle.name = "GraphToggle";
                 var rect = (RectTransform)_toggle.transform;
-                rect.anchoredPosition = new Vector2(0f, -136f);
-                rect.sizeDelta = new Vector2(500f, 62f);
+                rect.anchoredPosition = new Vector2(0f, -184f);
+                rect.sizeDelta = new Vector2(560f, 62f);
                 _toggleLabel = _toggle.GetComponentInChildren<TextMeshProUGUI>();
                 _toggleLabel.rectTransform.sizeDelta = rect.sizeDelta;
                 _toggleLabel.text = "查看知识图谱";
@@ -53,13 +54,45 @@ namespace VesselExplorer.Gameplay
                 });
         }
 
+        // Apply the same geometry to the checked-in scene and regenerated scenes.
+        void LayoutReport()
+        {
+            var panel = (RectTransform)transform;
+            panel.sizeDelta = new Vector2(700f, 664f);
+            ((RectTransform)panel.Find("Background")).sizeDelta = panel.sizeDelta;
+            var handle = panel.Find("GrabHandle");
+            if (handle != null) handle.localPosition = Vector3.up * (panel.rect.yMax + 20f);
+
+            void Place(TMP_Text label, float x, float y, float width, float height, float size)
+            {
+                label.rectTransform.anchoredPosition = new Vector2(x, y);
+                label.rectTransform.sizeDelta = new Vector2(width, height);
+                label.fontSize = size;
+            }
+            Place(panel.Find("Title").GetComponent<TMP_Text>(), 0, 282, 640, 56, 38);
+            Place(questLine, -158, 222, 304, 46, 31);
+            Place(accuracyLine, 158, 222, 304, 46, 31);
+            Place(masteredLine, 0, 16, 648, 312, 25);
+            masteredLine.enableAutoSizing = true;
+            masteredLine.fontSizeMin = 22f;
+            masteredLine.fontSizeMax = 25f;
+            masteredLine.lineSpacing = 2f;
+            foreach (var button in new[] { returnButton, restartButton })
+            {
+                var rect = (RectTransform)button.transform;
+                rect.anchoredPosition = new Vector2(button == returnButton ? -146f : 146f, -266f);
+                rect.sizeDelta = new Vector2(268f, 60f);
+                Place(button.GetComponentInChildren<TMP_Text>(), 0, 0, 268, 60, 30);
+            }
+        }
+
         void SetGraph(bool open)
         {
             if (graph == null || _toggle == null) return;
-            graph.SetOpen(open, (RectTransform)transform, _explored);
+            graph.SetOpen(open, (RectTransform)transform, masteredLine.font, _explored);
             var face = GetComponent<FaceCamera>();
-            face.followPosition = true;
-            face.dock = graph.IsOpen ? FaceCamera.Dock.ReportLeft : FaceCamera.Dock.Free;
+            face.dock = graph.IsOpen ? FaceCamera.Dock.ReportLeft : FaceCamera.Dock.ReportCenter;
+            face.Recall();
             _toggleLabel.text = graph.IsOpen ? "收起知识图谱" : "查看知识图谱";
             Debug.Log($"[VesselReport] graph={graph.IsOpen}");
         }
@@ -77,9 +110,6 @@ namespace VesselExplorer.Gameplay
                     : "知识挑战  未参与";
             string review = BuildReview(score?.MasteredIds, quests?.Quests, db, questions, _explored);
             if (masteredLine == null) return;
-            masteredLine.enableAutoSizing = true;
-            masteredLine.fontSizeMin = 18f;
-            masteredLine.fontSizeMax = 23f;
             masteredLine.text = review;
         }
 
@@ -102,7 +132,7 @@ namespace VesselExplorer.Gameplay
             var names = new SortedSet<string>(System.StringComparer.Ordinal);
             foreach (var id in explored)
             {
-                // Keep the five standard targets on one line. The graph uses the full names.
+                // The graph uses the full names.
                 var name = id switch
                 {
                     "plaque" => "斑块",
@@ -114,7 +144,15 @@ namespace VesselExplorer.Gameplay
             if (exercise) names.Add("运动生理实验");
             var lines = new List<string>();
             if (names.Count > 0)
-                lines.Add("<color=#84D8FF>已探索　" + string.Join(" · ", names) + "</color>");
+            {
+                // Wrap between terms so long names, e.g. 运动生理实验, stay intact.
+                var terms = new List<string>(names);
+                int first = terms.Count > 4 ? (terms.Count + 1) / 2 : terms.Count;
+                var list = string.Join(" · ", terms.GetRange(0, first));
+                if (first < terms.Count)
+                    list += "\n<pos=4em>" + string.Join(" · ", terms.GetRange(first, terms.Count - first));
+                lines.Add("<color=#84D8FF>已探索　" + list + "</color>");
+            }
             if (questions != null)
                 foreach (var question in questions)
                     if (!string.IsNullOrWhiteSpace(question.review)) lines.Add(question.review);

@@ -1,5 +1,6 @@
 using System.Collections;
 using UnityEngine;
+using UnityEngine.XR.Interaction.Toolkit.Interactables;
 using VesselExplorer.Core;
 
 namespace VesselExplorer.Medical
@@ -34,6 +35,9 @@ namespace VesselExplorer.Medical
         IEnumerator Run()
         {
             _running = true;
+            // The demo owns the sample until it returns to the observation point.
+            var grab = ldlSample.GetComponent<XRGrabInteractable>();
+            if (grab != null) grab.enabled = false;
             foamCell.SetActive(false);
             macrophage.gameObject.SetActive(true);
 
@@ -65,9 +69,10 @@ namespace VesselExplorer.Medical
 
             foamCell.SetActive(false);
             macrophage.gameObject.SetActive(true);
-            ldlSample.gameObject.SetActive(true);
             ldlSample.position = _ldlHome;
             ldlSample.localScale = Vector3.one;
+            if (grab != null) grab.enabled = true;
+            ldlSample.gameObject.SetActive(true);
             _running = false;
         }
     }

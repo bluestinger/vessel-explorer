@@ -1,5 +1,6 @@
 using UnityEngine;
 using VesselExplorer.Data;
+using VesselExplorer.Medical;
 
 namespace VesselExplorer.Simulation
 {
@@ -22,6 +23,77 @@ namespace VesselExplorer.Simulation
         float _stateSpeed = 1f;
         float _sliderFactor = 1f;
         float _exerciseGain = 1f;
+        VesselContainment _vessel;
+        ParticleSystem.Particle[] _particles;
+        readonly System.Collections.Generic.List<(ParticleSystem system, float radius)> _streams = new();
+
+        void Start()
+        {
+            _vessel = GetComponentInParent<VesselContainment>();
+            if (_vessel == null) return;
+            int capacity = 0;
+            Register(rbcSystem);
+            Register(ldlSystem);
+            if (turbulenceSystems != null)
+                foreach (var stream in turbulenceSystems) Register(stream);
+            _particles = new ParticleSystem.Particle[capacity];
+
+            void Register(ParticleSystem system)
+            {
+                if (system == null) return;
+                capacity = Mathf.Max(capacity, system.main.maxParticles);
+                _streams.Add((system, ParticleRadius(system)));
+            }
+        }
+
+        static float ParticleRadius(ParticleSystem system)
+        {
+            var renderer = system.GetComponent<ParticleSystemRenderer>();
+            var mesh = renderer != null && renderer.renderMode == ParticleSystemRenderMode.Mesh ? renderer.mesh : null;
+            var extents = mesh != null ? mesh.bounds.extents : Vector3.one * .5f;
+            var main = system.main;
+            float size = main.startSize3D ? Mathf.Max(main.startSizeX.constantMax, main.startSizeY.constantMax)
+                : main.startSize.constantMax;
+            return Mathf.Max(extents.x, extents.y) * size;
+        }
+
+        void LateUpdate()
+        {
+            if (_vessel == null || _particles == null) return;
+            var bounds = _vessel.Bounds;
+            if (bounds.Length <= 0f) return;
+            foreach (var stream in _streams) KeepInside(stream.system, stream.radius, bounds);
+        }
+
+        void KeepInside(ParticleSystem system, float radius, LumenBounds bounds)
+        {
+            if (system == null || !system.gameObject.activeInHierarchy) return;
+            int count = system.GetParticles(_particles);
+            if (count == 0) return;
+            var origin = _vessel.transform.position;
+            // Blood cells use world space. Turbulence is local to each plaque.
+            bool local = system.main.simulationSpace == ParticleSystemSimulationSpace.Local;
+            var toWorld = local ? system.transform.localToWorldMatrix : Matrix4x4.identity;
+            var toLocal = local ? system.transform.worldToLocalMatrix : Matrix4x4.identity;
+            bool changed = false;
+            for (int i = 0; i < count; i++)
+            {
+                ref var particle = ref _particles[i];
+                var position = (local ? toWorld.MultiplyPoint3x4(particle.position) : particle.position) - origin;
+                if (!local && ((particle.velocity.z > 0f && position.z >= bounds.Length - radius) ||
+                    (particle.velocity.z < 0f && position.z <= radius)))
+                {
+                    particle.remainingLifetime = -1f;
+                    changed = true;
+                    continue;
+                }
+                var inside = bounds.ClampSphere(position, radius);
+                if (inside == position) continue;
+                particle.position = local ? toLocal.MultiplyPoint3x4(inside + origin) : inside + origin;
+                changed = true;
+            }
+            if (changed) system.SetParticles(_particles, count);
+        }
 
         public void ApplyState(VesselStateData state)
         {
@@ -50,7 +122,12 @@ namespace VesselExplorer.Simulation
         {
             IsReversed = reversed;
             if (rbcSystem != null)
+            {
+                // LDLFlow is a child of the RBC emitter. Mirror both inlets together.
+                if (_vessel != null)
+                    rbcSystem.transform.position = _vessel.transform.position + Vector3.forward * (reversed ? _vessel.Bounds.Length : 0f);
                 rbcSystem.transform.localRotation = Quaternion.Euler(0f, reversed ? 180f : 0f, 0f);
+            }
         }
 
         public void SetPaused(bool paused)

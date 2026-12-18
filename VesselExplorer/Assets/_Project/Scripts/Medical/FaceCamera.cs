@@ -14,8 +14,9 @@ namespace VesselExplorer.Medical
     [DefaultExecutionOrder(200)] // After vessel containment has corrected the tracked pose.
     public class FaceCamera : MonoBehaviour
     {
-        public enum Dock { Free, UpperLeft, UpperRight, ReportLeft }
-        public const float ReportSpacing = 1.08f;
+        public enum Dock { Free, UpperLeft, UpperRight, ReportLeft, ReportCenter, EmulatorTools }
+        public const float ReportSpacing = 1.06f;
+        const float HandleClearance = 36f;
         public const float VesselPanelDepth = 1.4f;
         const float OuterEdge = 0.515f;
         const float TopEdge = 0.32f;
@@ -92,12 +93,24 @@ namespace VesselExplorer.Medical
             float halfY = Mathf.Tan(verticalFov * 0.5f * Mathf.Deg2Rad);
             float outer = Mathf.Min(OuterEdge, halfY * aspect * 0.86f);
             float top = Mathf.Min(TopEdge, halfY * 0.82f);
-            if (corner == Dock.ReportLeft)
+            if (corner == Dock.EmulatorTools)
             {
-                // One tracked canvas carries both cards. Keep their midpoint on the view axis.
-                float card = Mathf.Min(0.46f, 2f * outer / (1f + ReportSpacing), top * 1.9f);
+                // Below the quest list, alongside the central knowledge card.
+                float toolWidth = Mathf.Min(.222f, Mathf.Min(outer * .44f, top * .76f));
+                scale = toolWidth * depth / size.x;
+                return new Vector3((-outer + toolWidth * .5f) * depth,
+                    -top * .14f * depth - size.y * scale * .5f, depth);
+            }
+            if (corner == Dock.ReportLeft || corner == Dock.ReportCenter)
+            {
+                // Size the full spread to the available view, including the top grab handle.
+                bool paired = corner == Dock.ReportLeft;
+                float span = paired ? 1f + ReportSpacing : 1f;
+                float byWidth = 2f * halfY * aspect * .93f / span;
+                float byHeight = halfY * .90f * size.x / (size.y * .5f + HandleClearance);
+                float card = Mathf.Min(paired ? .60f : 1.02f, Mathf.Min(byWidth, byHeight));
                 scale = card * depth / size.x;
-                return new Vector3(-ReportSpacing * card * depth * 0.5f, 0f, depth);
+                return new Vector3(paired ? -ReportSpacing * card * depth * .5f : 0f, 0f, depth);
             }
             float width = Mathf.Min(0.44f, Mathf.Min(outer * 0.85f, top * 1.38f));
             scale = width * depth / size.x;
@@ -111,17 +124,35 @@ namespace VesselExplorer.Medical
             if (followPosition)
             {
                 var local = offset;
+                var panel = transform as RectTransform;
+                float outer = OuterEdge, top = dock == Dock.Free ? .50f : TopEdge + .05f;
+                float dockScale = 0f;
+                if (dock != Dock.Free && panel != null)
+                {
+                    local = CornerOffset(dock, 1f, panel.rect.size, _view.fieldOfView, _view.aspect, out dockScale);
+                    if (dock == Dock.ReportLeft || dock == Dock.ReportCenter)
+                    {
+                        outer = Mathf.Abs(local.x) + panel.rect.width * dockScale * .5f;
+                        top = (panel.rect.height * .5f + HandleClearance) * dockScale;
+                    }
+                }
+                else if (panel != null && offset.z > 0f)
+                {
+                    float bottom = offset.y + panel.rect.yMin * _baseScale.y;
+                    float upper = offset.y + (panel.rect.yMax + HandleClearance) * _baseScale.y;
+                    top = Mathf.Max(top, Mathf.Max(Mathf.Abs(bottom), Mathf.Abs(upper)) / offset.z);
+                }
                 // Include the grab handles above the canvases. Scale with depth so
                 // turning near a cap never enlarges the UI or moves a slider on screen.
                 float depth = _vessel != null
                     ? _vessel.Bounds.PanelDepth(_camera.position - _vessel.transform.position,
-                        q * Vector3.forward, offset.z, OuterEdge, dock == Dock.Free ? 0.50f : TopEdge + 0.05f)
+                        q * Vector3.forward, offset.z, outer, top)
                     : offset.z;
-                if (dock != Dock.Free && transform is RectTransform rect)
+                if (dock != Dock.Free && panel != null)
                 {
-                    local = CornerOffset(dock, depth, rect.rect.size, _view.fieldOfView, _view.aspect, out var scale);
-                    var desired = Vector3.one * scale;
-                    if (rect.localScale != desired) rect.localScale = desired;
+                    local *= depth;
+                    var desired = Vector3.one * (dockScale * depth);
+                    if (panel.localScale != desired) panel.localScale = desired;
                 }
                 else if (_vessel != null && offset.z > 0f)
                 {

@@ -63,8 +63,9 @@ namespace VesselExplorer.Core
         Transform _space;
         Grip _left, _right;
         LabInput _leftInput, _rightInput;
-        NearFarInteractor _tabRay;
-        bool _tabDown;
+        NearFarInteractor _tabRay, _leftTabRay;
+        EmulatorVesselNavigation _navigation;
+        bool _tabDown, _leftTabDown;
         bool _resetPending;
         float _reportAt;
 
@@ -74,6 +75,8 @@ namespace VesselExplorer.Core
             public readonly string side;
             public readonly float viewportX;
             public Vector3 calibration;
+            public Vector3? fallbackOffset;
+            public bool wasOverlapping;
             public Pose? initialPose;
             readonly Transform _standby;
             readonly MeshRenderer[] _meshes;
@@ -128,7 +131,11 @@ namespace VesselExplorer.Core
             _left = new Grip(_space, "Left", 0.23f);
             _right = new Grip(_space, "Right", 0.77f);
             if (gameObject.scene.name == SceneNames.VesselMicroWorld)
+            {
                 _tabRay = _right.hand?.GetComponentInChildren<NearFarInteractor>(true);
+                _leftTabRay = _left.hand?.GetComponentInChildren<NearFarInteractor>(true);
+                _navigation = gameObject.AddComponent<EmulatorVesselNavigation>();
+            }
             var cube = GameObject.Find("InteractableCube")?.GetComponent<XRGrabInteractable>();
             if (cube != null)
             {
@@ -192,6 +199,7 @@ namespace VesselExplorer.Core
                     pose = _camera.transform.rotation * home.rotation;
                 }
                 grip.shift.rotation = pose * Quaternion.Inverse(grip.hand.localRotation);
+                grip.fallbackOffset = null;
                 grip.calibration = _space.InverseTransformPoint(target) -
                                    grip.shift.localRotation * grip.hand.localPosition;
             }
@@ -200,10 +208,15 @@ namespace VesselExplorer.Core
             UpdateGrips();
         }
 
-        void OnEnable() => Application.onBeforeRender += UpdateGrips;
+        void OnEnable()
+        {
+            Application.onBeforeRender += UpdateGrips;
+            if (_navigation != null) _navigation.enabled = true;
+        }
 
         void OnDisable()
         {
+            if (_navigation != null) _navigation.enabled = false;
             Application.onBeforeRender -= UpdateGrips;
             _leftInput?.Reset();
             _rightInput?.Reset();
@@ -212,6 +225,7 @@ namespace VesselExplorer.Core
             {
                 if (grip?.shift == null) continue;
                 grip.calibration = Vector3.zero;
+                grip.fallbackOffset = null;
                 grip.shift.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
             }
             if (gameObject.activeInHierarchy && gameObject.scene.isLoaded)
@@ -237,25 +251,31 @@ namespace VesselExplorer.Core
         // analog value. Sample after XRI has updated its hit for this frame.
         void LateUpdate()
         {
-            if (_tabRay == null || !_tabRay.isActiveAndEnabled)
+            PollControls(_tabRay, true, ref _tabDown);
+            PollControls(_leftTabRay, false, ref _leftTabDown);
+        }
+
+        static void PollControls(NearFarInteractor ray, bool right, ref bool wasDown)
+        {
+            if (ray == null || !ray.isActiveAndEnabled)
             {
-                _tabDown = false;
+                wasDown = false;
                 return;
             }
 
             var keys = Keyboard.current;
-            bool trigger = (keys != null && keys.uKey.isPressed) || _tabRay.uiPressInput.ReadIsPerformed()
-                || _tabRay.uiPressInput.ReadValue() >= 0.55f;
-            bool grip = (keys != null && keys.oKey.isPressed) || _tabRay.selectInput.ReadIsPerformed()
-                || _tabRay.selectInput.ReadValue() >= 0.55f;
+            bool trigger = (keys != null && (right ? keys.uKey : keys.qKey).isPressed) ||
+                ray.uiPressInput.ReadIsPerformed() || ray.uiPressInput.ReadValue() >= 0.55f;
+            bool grip = (keys != null && (right ? keys.oKey : keys.eKey).isPressed) ||
+                ray.selectInput.ReadIsPerformed() || ray.selectInput.ReadValue() >= 0.55f;
             bool down = trigger || grip;
-            bool started = down && !_tabDown;
-            _tabDown = down;
-            if (!started || _tabRay.hasSelection) return;
+            bool started = down && !wasDown;
+            wasDown = down;
+            if (!started || ray.hasSelection) return;
 
-            var hit = TabHit(_tabRay);
-            Debug.Log($"[VesselTabs] right trigger={trigger} grip={grip} hit={(hit ? hit.name : "none")}");
-            // Only the three tabs and Reset opt in. Quit, sliders and the grab
+            var hit = TabHit(ray);
+            Debug.Log($"[VesselTabs] {(right ? "right" : "left")} trigger={trigger} grip={grip} hit={(hit ? hit.name : "none")}");
+            // Only explicitly marked controls opt in. Sliders and the grab
             // handle retain their normal XRI behaviour.
             if (hit != null) hit.GetComponentInParent<VesselTabPress>()?.Press();
         }
@@ -423,15 +443,27 @@ namespace VesselExplorer.Core
             var raw = _space.TransformPoint(grip.calibration + rotated);
             var view = _camera.WorldToViewportPoint(raw);
             bool tracked = grip.hand.gameObject.activeInHierarchy;
-            bool visible = tracked && !overlap && view.z >= 0.23f && view.z <= 1.2f &&
-                           view.x >= 0.12f && view.x <= 0.88f &&
-                           view.y >= 0.15f && view.y <= 0.85f;
+            if (overlap != grip.wasOverlapping) grip.fallbackOffset = null;
+            grip.wasOverlapping = overlap;
+            bool InView(Vector3 p) => p.z >= .23f && p.z <= 1.2f &&
+                p.x >= .12f && p.x <= .88f && p.y >= .15f && p.y <= .85f;
+            bool visible = tracked && !overlap && InView(view);
             if (visible)
+            {
+                grip.fallbackOffset = null;
                 grip.shift.localPosition = grip.calibration;
+            }
+            else if (tracked && grip.fallbackOffset is Vector3 shift &&
+                     InView(_camera.WorldToViewportPoint(_space.TransformPoint(shift + rotated))))
+            {
+                // Keep a constant correction. Recomputing it every frame cancels real hand motion.
+                grip.shift.localPosition = shift;
+            }
             else
             {
                 var target = _camera.ViewportToWorldPoint(new Vector3(grip.viewportX, 0.225f, 0.54f));
                 grip.shift.localPosition = _space.InverseTransformPoint(target) - rotated;
+                grip.fallbackOffset = tracked ? grip.shift.localPosition : (Vector3?)null;
             }
 
             grip.ShowStandby(!tracked, _camera.transform.rotation);

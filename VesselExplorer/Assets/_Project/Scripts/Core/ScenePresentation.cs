@@ -148,6 +148,9 @@ namespace VesselExplorer.Core
                     title.fontSizeMin = 21f;
                     title.fontSizeMax = 30f;
                     break;
+                case "ReportPanel":
+                    Strip(panel, "ScoreDivider", 0f, 188f, 640f, 2f, Rule);
+                    break;
             }
         }
 

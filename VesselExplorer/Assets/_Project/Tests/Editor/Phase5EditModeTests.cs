@@ -109,6 +109,14 @@ namespace VesselExplorer.Tests
             Assert.AreEqual(2, challenge.CorrectCount);
             Assert.AreEqual(3, score.ChallengeTotal);
             Assert.AreEqual(2, score.ChallengeCorrect);
+            score.AddMastered("ldl_particle");
+            challenge.Begin();
+            Assert.AreEqual(0, score.ChallengeTotal);
+            Assert.AreEqual(0, score.ChallengeCorrect);
+            Assert.IsTrue(score.MasteredIds.Contains("ldl_particle"));
+            challenge.Answer(q0.answerIndex);
+            Assert.AreEqual(1, score.ChallengeTotal);
+            Assert.AreEqual(1, score.ChallengeCorrect);
         }
 
         [Test]

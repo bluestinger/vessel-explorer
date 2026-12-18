@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.IO.Compression;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
@@ -87,22 +88,44 @@ namespace VesselExplorer.EditorTools
         {
             ApplyPicoRequirements();
             PlayerSettings.Android.useCustomKeystore = false;
-            Directory.CreateDirectory(Path.GetDirectoryName(OutputPath));
+            // The Vibe Lab exporter persists Gradle project export in the editor.
+            // This entry point always builds a single installable APK.
+            Debug.Log($"[Phase6] APK mode (previous exportProject={EditorUserBuildSettings.exportAsGoogleAndroidProject}, " +
+                      $"appBundle={EditorUserBuildSettings.buildAppBundle})");
+            EditorUserBuildSettings.exportAsGoogleAndroidProject = false;
+            EditorUserBuildSettings.buildAppBundle = false;
+            var directory = Path.GetDirectoryName(OutputPath);
+            Directory.CreateDirectory(directory);
+            var candidate = Path.Combine(directory, $"VesselExplorer-{Guid.NewGuid():N}.apk");
             var options = new BuildPlayerOptions
             {
                 scenes = Scenes,
-                locationPathName = OutputPath,
+                locationPathName = candidate,
                 target = BuildTarget.Android,
                 options = BuildOptions.None,
             };
             var report = BuildPipeline.BuildPlayer(options);
             var summary = report.summary;
-            Debug.Log(
-                $"[Phase6] Android build {summary.result}: {summary.outputPath} " +
-                $"({summary.totalSize / (1024.0 * 1024.0):0.0} MB), " +
-                $"warnings {summary.totalWarnings}, errors {summary.totalErrors}");
             if (summary.result != BuildResult.Succeeded)
-                throw new Exception($"Android player build failed ({summary.result})");
+                throw new BuildFailedException($"Android player build failed ({summary.result}, {summary.totalErrors} errors)");
+
+            PublishApk(candidate, OutputPath);
+            Debug.Log(
+                $"[Phase6] Android build {summary.result}: {Path.GetFullPath(OutputPath)} " +
+                $"({new FileInfo(OutputPath).Length / (1024.0 * 1024.0):0.0} MB), " +
+                $"warnings {summary.totalWarnings}, errors {summary.totalErrors}");
+        }
+
+        internal static void PublishApk(string candidate, string destination)
+        {
+            // Leave the previous package usable if Gradle fails or exports a directory.
+            if (!File.Exists(candidate))
+                throw new InvalidDataException($"Unity did not produce an APK file at {candidate}");
+            using (var apk = ZipFile.OpenRead(candidate))
+                if (apk.GetEntry("AndroidManifest.xml") == null || apk.GetEntry("classes.dex") == null)
+                    throw new InvalidDataException($"Invalid APK at {candidate}");
+            if (File.Exists(destination)) File.Replace(candidate, destination, null);
+            else File.Move(candidate, destination);
         }
 
         /// <summary>Batch entry: -buildTarget Android -executeMethod …BuildAndExit (exits 0/1).</summary>

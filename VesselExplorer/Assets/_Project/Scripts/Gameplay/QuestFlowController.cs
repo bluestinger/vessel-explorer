@@ -45,7 +45,6 @@ namespace VesselExplorer.Gameplay
                     if (q != null && q.targetType == "SELECT_ENTITY") score?.AddMastered(q.targetId);
                     SaveStore.SaveProgress(CompletedQuestIds(), score?.MasteredIds ?? (IEnumerable<string>)System.Array.Empty<string>(),
                         score?.ChallengeTotal ?? 0, score?.ChallengeCorrect ?? 0);
-                    questPanel?.Refresh(quests, !quests.AllDone);
                 };
                 quests.QuestAdvanced += q =>
                 {
@@ -56,10 +55,13 @@ namespace VesselExplorer.Gameplay
 
                 // P1-3 存档恢复: 已完成任务直接推进; 全部完成则直接进入挑战。
                 var done = SaveStore.CompletedQuests();
-                if (done.Length > 0)
+                var mastered = SaveStore.MasteredNodes();
+                quests.RestoreCompleted(done, mastered);
+                if (quests.CompletedCount > 0)
                 {
-                    quests.RestoreCompleted(done);
-                    score?.Restore(SaveStore.MasteredNodes(), SaveStore.ChallengeTotal(), SaveStore.ChallengeCorrect());
+                    score?.Restore(mastered, SaveStore.ChallengeTotal(), SaveStore.ChallengeCorrect());
+                    if (quests.CompletedCount > done.Length)
+                        SaveStore.SaveProgress(CompletedQuestIds(), mastered, SaveStore.ChallengeTotal(), SaveStore.ChallengeCorrect());
                     Debug.Log($"[QuestFlow] restored save: {quests.CompletedCount}/{quests.Quests.Count} quests, " +
                               $"{score?.MasteredIds.Count ?? 0} mastered nodes");
                     if (quests.AllDone) BeginChallengeSequence();

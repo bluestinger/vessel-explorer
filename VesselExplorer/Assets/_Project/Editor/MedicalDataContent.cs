@@ -123,13 +123,13 @@ namespace VesselExplorer.EditorTools
   ""quests"": [
     { ""id"": ""q_plaque"", ""title"": ""找到动脉粥样硬化斑块"", ""targetType"": ""SELECT_ENTITY"", ""targetId"": ""plaque"",
       ""hint"": ""打开右上角「场景控制」，点「正常 / 病变」，再选中内壁上的斑块。"" },
-    { ""id"": ""q_ldl"", ""title"": ""抓住 LDL 颗粒观察"", ""targetType"": ""SELECT_ENTITY"", ""targetId"": ""ldl_particle"",
+    { ""id"": ""q_ldl"", ""title"": ""抓取黄色 LDL 样本"", ""targetType"": ""SELECT_ENTITY"", ""targetId"": ""ldl_particle"",
       ""hint"": ""抓取悬浮的黄色 LDL 颗粒并旋转; 观察它与内皮的关系高亮。"" },
-    { ""id"": ""q_pcsk9"", ""title"": ""发现 PCSK9 与 LDL 受体的关系"", ""targetType"": ""SELECT_ENTITY"", ""targetId"": ""pcsk9"",
+    { ""id"": ""q_pcsk9"", ""title"": ""选中彩色 PCSK9 模型"", ""targetType"": ""SELECT_ENTITY"", ""targetId"": ""pcsk9"",
       ""hint"": ""选中彩色的 PCSK9 模型，查看它与 LDL 受体的关系。"" },
     { ""id"": ""q_demo"", ""title"": ""运行吞噬演示, 观察泡沫细胞"", ""targetType"": ""SELECT_ENTITY"", ""targetId"": ""foam_cell"",
       ""hint"": ""在「场景控制」点「演示 LDL 吞噬与泡沫细胞形成」，观察巨噬细胞的变化。"" },
-    { ""id"": ""q_exercise"", ""title"": ""完成运动生理实验"", ""targetType"": ""EXERCISE"", ""targetId"": """",
+    { ""id"": ""q_exercise"", ""title"": ""调高运动刺激，跨过 50%"", ""targetType"": ""EXERCISE"", ""targetId"": """",
       ""hint"": ""打开「生理实验」，把「运动刺激」从低于 50% 调到 50% 或更高。"" }
   ]
 }";

@@ -22,12 +22,22 @@ namespace VesselExplorer.Gameplay
         public Material edgeLitMaterial;
 
         [Header("Layout")]
-        public float entityRingRadius = 0.9f;
-        public float conceptRingRadius = 1.6f;
         public float entityNodeScale = 0.16f;
         public float conceptNodeScale = 0.11f;
 
+        // Order the authored network so the fourteen relationships do not cross.
+        // Only the database determines which nodes and edges are present.
+        static readonly string[] LayoutOrder =
+        {
+            "LDL_RECEPTOR", "pcsk9", "LIPID_METABOLISM",
+            "APOB", "ldl_particle", "LDL_C",
+            "endothelium", "ATHEROSCLEROSIS", "plaque",
+            "ENDOTHELIAL_DYSFUNCTION", "foam_cell", "LUMINAL_STENOSIS",
+            "MODIFIED_LDL", "macrophage"
+        };
+
         RectTransform _root;
+        TMP_FontAsset _font;
         public bool IsOpen => _root != null && _root.gameObject.activeSelf;
         readonly Dictionary<string, Transform> _nodes = new Dictionary<string, Transform>();
         readonly Dictionary<string, TMP_Text> _labels = new Dictionary<string, TMP_Text>();
@@ -37,9 +47,13 @@ namespace VesselExplorer.Gameplay
 
         Material _litMat, _dimMat, _edgeMat, _edgeLitMat;
 
-        public void SetOpen(bool open, RectTransform report, HashSet<string> explored)
+        public void SetOpen(bool open, RectTransform report, TMP_FontAsset font, HashSet<string> explored)
         {
-            if (open && _root == null) Build(report);
+            if (open && _root == null)
+            {
+                _font = font;
+                Build(report);
+            }
             if (_root == null) return;
             _explored = explored;
             if (open) RefreshMastery();
@@ -62,20 +76,30 @@ namespace VesselExplorer.Gameplay
             _root = background.rectTransform;
             _root.anchoredPosition = new Vector2(report.rect.width * FaceCamera.ReportSpacing, 0f);
             _root.gameObject.SetActive(false);
-            Text("GraphTitle", "知识图谱", new Vector2(-200f, 246f), 240f, 32f);
-            var hint = Text("Legend", "蓝色节点表示已探索", new Vector2(157f, 246f), 320f, 22f);
+            var title = Text("GraphTitle", "知识图谱", new Vector2(-191f, 282f), 240f, 37f);
+            title.fontStyle |= FontStyles.Bold;
+            title.alignment = TextAlignmentOptions.Left;
+            var hint = Text("Legend", "蓝色节点表示已探索", new Vector2(161f, 282f), 300f, 25f);
+            hint.alignment = TextAlignmentOptions.Right;
             hint.color = new Color32(132, 216, 255, 255);
-
-            var entityIds = new List<string>();
-            var conceptIds = new List<string>();
+            var ids = new List<string>();
             foreach (var r in db.Relationships)
             {
-                Collect(db, r.from, entityIds, conceptIds);
-                Collect(db, r.to, entityIds, conceptIds);
+                Collect(r.from);
+                Collect(r.to);
             }
 
-            PlaceRing(db, entityIds, entityRingRadius, entityNodeScale, true);
-            PlaceRing(db, conceptIds, conceptRingRadius, conceptNodeScale, false);
+            void Collect(string id)
+            {
+                if (!ids.Contains(id) && NodeLabel(db, id) != null) ids.Add(id);
+            }
+            int Order(string id)
+            {
+                int index = System.Array.IndexOf(LayoutOrder, id);
+                return index < 0 ? int.MaxValue : index;
+            }
+            ids.Sort((a, b) => Order(a).CompareTo(Order(b)));
+            PlaceNodes(db, ids);
 
             for (int i = 0; i < db.Relationships.Count; i++)
             {
@@ -101,28 +125,16 @@ namespace VesselExplorer.Gameplay
             label.rectTransform.SetParent(_root, false);
             label.rectTransform.anchoredPosition = pos;
             label.rectTransform.sizeDelta = new Vector2(width, fontSize + 12f);
-            label.font = TMP_Settings.defaultFontAsset;
+            // Runtime-created TMP labels otherwise use the Latin-only project default.
+            label.font = _font;
             label.raycastTarget = false;
             label.text = caption;
             label.enableAutoSizing = true;
-            label.fontSizeMin = 16f;
+            label.fontSizeMin = 21f;
             label.fontSizeMax = fontSize;
             label.textWrappingMode = TextWrappingModes.NoWrap;
             label.alignment = TextAlignmentOptions.Center;
             return label;
-        }
-
-        static void Collect(MedicalEntityDatabase db, string id, List<string> entities, List<string> concepts)
-        {
-            if (db == null || string.IsNullOrEmpty(id)) return;
-            if (db.TryGetEntity(id, out _))
-            {
-                if (!entities.Contains(id)) entities.Add(id);
-            }
-            else if (db.TryGetConcept(id, out _))
-            {
-                if (!concepts.Contains(id)) concepts.Add(id);
-            }
         }
 
         internal static string NodeLabel(MedicalEntityDatabase db, string id)
@@ -140,13 +152,19 @@ namespace VesselExplorer.Gameplay
             };
         }
 
-        void PlaceRing(MedicalEntityDatabase db, List<string> ids, float radius, float scale, bool biggerLabels)
+        void PlaceNodes(MedicalEntityDatabase db, List<string> ids)
         {
+            const int columns = 3;
+            int rows = (ids.Count + columns - 1) / columns;
+            float stepY = (_root.rect.height - 228f) / Mathf.Max(1, rows - 1);
             for (int i = 0; i < ids.Count; i++)
             {
                 var id = ids[i];
-                float angle = i / (float)ids.Count * Mathf.PI * 2f + Mathf.PI * 0.5f;
-                var pos = new Vector3(Mathf.Cos(angle) * radius * 152f, Mathf.Sin(angle) * radius * 124f - 16f, -10f);
+                bool entity = db.TryGetEntity(id, out _);
+                int row = i / columns;
+                int count = Mathf.Min(columns, ids.Count - row * columns);
+                float x = (i % columns - (count - 1) * .5f) * 218f;
+                var pos = new Vector3(x, _root.rect.height * .5f - 142f - row * stepY, -14f);
 
                 var node = GameObject.CreatePrimitive(PrimitiveType.Sphere);
                 node.GetComponent<Collider>().enabled = false;
@@ -154,21 +172,21 @@ namespace VesselExplorer.Gameplay
                 node.name = $"node_{id}";
                 node.transform.SetParent(_root, false);
                 node.transform.localPosition = pos;
-                float diameter = scale * 125f;
+                float diameter = (entity ? entityNodeScale : conceptNodeScale) * 150f;
                 node.transform.localScale = Vector3.one * diameter;
                 if (_dimMat != null) node.GetComponent<Renderer>().sharedMaterial = _dimMat;
                 _nodes[id] = node.transform;
                 _baseScales[id] = diameter;
 
                 var name = NodeLabel(db, id);
-                var at = new Vector2(pos.x, pos.y - 28f);
+                var at = new Vector2(pos.x, pos.y - 35f);
                 var plate = new GameObject("Caption", typeof(Image)).GetComponent<Image>();
                 plate.rectTransform.SetParent(_root, false);
                 plate.rectTransform.anchoredPosition = at;
-                plate.rectTransform.sizeDelta = new Vector2(166f, 30f);
-                plate.color = new Color32(12, 32, 48, 245);
+                plate.rectTransform.sizeDelta = new Vector2(206f, 38f);
+                plate.color = new Color32(12, 32, 48, 255);
                 plate.raycastTarget = false;
-                _labels[id] = Text($"label_{id}", name, at, 164f, biggerLabels ? 23f : 21f);
+                _labels[id] = Text($"label_{id}", name, at, 202f, entity ? 26f : 25f);
             }
         }
 
