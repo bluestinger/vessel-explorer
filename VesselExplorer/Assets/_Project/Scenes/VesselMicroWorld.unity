@@ -949,7 +949,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -130, y: -140}
+  m_AnchoredPosition: {x: -130, y: -224}
   m_SizeDelta: {x: 240, y: 50}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &64164840
@@ -1408,6 +1408,7 @@ MonoBehaviour:
   masteredLine: {fileID: 619762130}
   returnButton: {fileID: 64164840}
   restartButton: {fileID: 239373813}
+  graph: {fileID: 2014232171}
 --- !u!114 &80721004
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2051,7 +2052,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 130, y: -140}
+  m_AnchoredPosition: {x: 130, y: -224}
   m_SizeDelta: {x: 240, y: 50}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &239373813
@@ -2170,8 +2171,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: 125}
-  m_SizeDelta: {x: 620, y: 48}
+  m_AnchoredPosition: {x: 158, y: 195}
+  m_SizeDelta: {x: 300, y: 46}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &250735530
 MonoBehaviour:
@@ -4640,8 +4641,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: 25}
-  m_SizeDelta: {x: 620, y: 170}
+  m_AnchoredPosition: {x: 0, y: 35}
+  m_SizeDelta: {x: 640, y: 248}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &619762130
 MonoBehaviour:
@@ -10093,7 +10094,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\u5B66\u4E60\u62A5\u544A \xB7 Report"
+  m_text: "\u5B66\u4E60\u62A5\u544A"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 9c17803ccb2194a8bbd4e754b8bf66e4, type: 2}
   m_sharedMaterial: {fileID: 5015833978820235790, guid: 9c17803ccb2194a8bbd4e754b8bf66e4, type: 2}
@@ -13320,8 +13321,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: 185}
-  m_SizeDelta: {x: 620, y: 48}
+  m_AnchoredPosition: {x: -158, y: 195}
+  m_SizeDelta: {x: 300, y: 46}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1013571833
 MonoBehaviour:
@@ -44293,7 +44294,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::VesselExplorer.Gameplay.KnowledgeGraphView
   environment: {fileID: 1094810859}
-  score: {fileID: 714697457}
   nodeLitMaterial: {fileID: 2100000, guid: a779ea21970d541fda6320acd50f8697, type: 2}
   nodeDimMaterial: {fileID: 2100000, guid: 09c48c04dbb6b48fa9e49690057d3b65, type: 2}
   edgeMaterial: {fileID: 2100000, guid: 76e68b13205c64ee8aa8309738e81225, type: 2}

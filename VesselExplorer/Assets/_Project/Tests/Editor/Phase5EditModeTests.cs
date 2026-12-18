@@ -31,6 +31,7 @@ namespace VesselExplorer.Tests
                 Assert.GreaterOrEqual(q.answerIndex, 0);
                 Assert.Less(q.answerIndex, 4);
                 Assert.IsNotEmpty(q.explain, $"{q.id} 缺少解释文本");
+                Assert.IsNotEmpty(q.review, $"{q.id} 缺少报告回顾");
             }
         }
 

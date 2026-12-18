@@ -14,7 +14,8 @@ namespace VesselExplorer.Medical
     [DefaultExecutionOrder(200)] // After vessel containment has corrected the tracked pose.
     public class FaceCamera : MonoBehaviour
     {
-        public enum Dock { Free, UpperLeft, UpperRight }
+        public enum Dock { Free, UpperLeft, UpperRight, ReportLeft }
+        public const float ReportSpacing = 1.08f;
         public const float VesselPanelDepth = 1.4f;
         const float OuterEdge = 0.515f;
         const float TopEdge = 0.32f;
@@ -85,6 +86,13 @@ namespace VesselExplorer.Medical
             float halfY = Mathf.Tan(verticalFov * 0.5f * Mathf.Deg2Rad);
             float outer = Mathf.Min(OuterEdge, halfY * aspect * 0.86f);
             float top = Mathf.Min(TopEdge, halfY * 0.82f);
+            if (corner == Dock.ReportLeft)
+            {
+                // One tracked canvas carries both cards. Keep their midpoint on the view axis.
+                float card = Mathf.Min(0.46f, 2f * outer / (1f + ReportSpacing), top * 1.9f);
+                scale = card * depth / size.x;
+                return new Vector3(-ReportSpacing * card * depth * 0.5f, 0f, depth);
+            }
             float width = Mathf.Min(0.44f, Mathf.Min(outer * 0.85f, top * 1.38f));
             scale = width * depth / size.x;
             float x = (outer - width * 0.5f) * depth;

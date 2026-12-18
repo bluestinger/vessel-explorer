@@ -18,7 +18,6 @@ namespace VesselExplorer.Gameplay
         public ScoreManager score;
 
         ChallengeQuestion _current;
-        bool _answered;
         int _picked = -1;
 
         bool _wired;
@@ -71,11 +70,16 @@ namespace VesselExplorer.Gameplay
         void OnQuestionShown(ChallengeQuestion q)
         {
             _current = q;
-            _answered = false;
             _picked = -1;
             if (questionText != null) questionText.text = q.question;
             if (feedbackText != null) feedbackText.text = "";
-            if (nextButton != null) nextButton.gameObject.SetActive(false);
+            if (nextButton != null)
+            {
+                var label = nextButton.GetComponentInChildren<TextMeshProUGUI>(true);
+                if (label != null)
+                    label.text = challenge.CurrentIndex + 1 == challenge.Questions.Count ? "查看学习报告" : "下一题 →";
+                nextButton.gameObject.SetActive(false);
+            }
             for (int i = 0; i < optionButtons.Length; i++)
             {
                 optionButtons[i].gameObject.SetActive(i < q.options.Length);
@@ -87,9 +91,8 @@ namespace VesselExplorer.Gameplay
 
         void OnAnswered(bool correct, ChallengeQuestion q)
         {
-            _answered = true;
             if (feedbackText != null)
-                feedbackText.text = correct ? "✔ 回答正确!" : $"✘ 正确答案:{(char)('A' + q.answerIndex)}。{q.explain}";
+                feedbackText.text = correct ? "回答正确！" : $"正确答案是 {(char)('A' + q.answerIndex)}。{q.explain}";
             if (!correct) tutor?.SayChallengeWrong();
             // E-41: 选项保留 + 颜色标记(绿=正确项, 红=错选项, 其余置灰);重复点击无害(AwaitingAnswer=false 时 Answer 直接返回)。
             for (int i = 0; i < optionButtons.Length; i++)

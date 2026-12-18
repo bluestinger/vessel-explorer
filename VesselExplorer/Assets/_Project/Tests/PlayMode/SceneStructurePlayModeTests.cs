@@ -462,6 +462,121 @@ namespace VesselExplorer.Tests
         }
 
         [UnityTest]
+        public IEnumerator VesselReport_GraphOpensBesideResultsOnlyOnPress()
+        {
+            const string quests = "ve.completedQuests", mastered = "ve.masteredNodes", score = "ve.challenge";
+            bool hadQuests = PlayerPrefs.HasKey(quests), hadMastered = PlayerPrefs.HasKey(mastered);
+            bool hadScore = PlayerPrefs.HasKey(score);
+            string oldQuests = PlayerPrefs.GetString(quests), oldMastered = PlayerPrefs.GetString(mastered);
+            int oldScore = PlayerPrefs.GetInt(score);
+            try
+            {
+                PlayerPrefs.DeleteKey(quests);
+                PlayerPrefs.DeleteKey(mastered);
+                PlayerPrefs.DeleteKey(score);
+                SceneManager.LoadScene("VesselMicroWorld");
+                yield return null;
+                yield return null;
+                yield return null;
+                var vessel = GameObject.Find("VesselEnvironment").transform;
+                var report = (RectTransform)vessel.Find("ReportPanel");
+                var challenge = vessel.Find("ChallengePanel");
+                // 兼容旧存档中的纯任务编号、重复实体和已删除知识点。
+                var system = GameObject.Find("QuestSystem");
+                foreach (var id in new[] { "q_plaque", "plaque", "q_ldl", "q_pcsk9", "q_demo", "q_exercise", "legacy_unknown" })
+                    system.SendMessage("AddMastered", id);
+                GameObject.Find("QuestFlow").SendMessage("BeginChallengeSequence");
+                var answers = new[] { 1, 0, 1 };
+                for (int index = 0; index < answers.Length; index++)
+                {
+                    Assert.IsTrue(challenge.gameObject.activeInHierarchy);
+                    Assert.IsFalse(report.gameObject.activeSelf);
+                    challenge.Find("Option" + answers[index]).GetComponent<Button>().onClick.Invoke();
+                    var next = challenge.Find("Next").GetComponent<Button>();
+                    Assert.IsTrue(next.isActiveAndEnabled);
+                    var label = next.transform.Find("Label").GetComponent<MaskableGraphic>();
+                    Assert.AreEqual(index == answers.Length - 1 ? "查看学习报告" : "下一题 →",
+                        label.GetType().GetProperty("text").GetValue(label));
+                    next.onClick.Invoke();
+                }
+                yield return null;
+                yield return null;
+                Assert.IsFalse(challenge.gameObject.activeSelf);
+                Assert.IsTrue(report.gameObject.activeInHierarchy);
+                Assert.IsNull(report.Find("GraphRoot"));
+                Assert.IsNull(GameObject.Find("GraphRoot"));
+                Assert.AreEqual(33, PlayerPrefs.GetInt(score));
+                Canvas.ForceUpdateCanvases();
+                var review = report.Find("MasteredLine").GetComponent<MaskableGraphic>();
+                var summary = (string)review.GetType().GetProperty("text").GetValue(review);
+                StringAssert.DoesNotContain("_", summary);
+                foreach (var term in new[] { "LDL（低密度脂蛋白）", "LDL-C（低密度脂蛋白胆固醇）", "ApoB（载脂蛋白 B）",
+                    "PCSK9（前蛋白转化酶", "LDL 受体", "泡沫细胞", "运动生理实验" })
+                    StringAssert.Contains(term, summary);
+                Assert.AreEqual(1, System.Text.RegularExpressions.Regex.Matches(summary.Split('\n')[0], "斑块").Count);
+                var bounds = (Bounds)review.GetType().GetProperty("textBounds").GetValue(review);
+                Assert.Greater(bounds.size.y, 0f);
+                Assert.LessOrEqual(bounds.size.y, review.rectTransform.rect.height + 1f);
+                Assert.LessOrEqual(bounds.size.x, review.rectTransform.rect.width + 1f);
+                var camera = report.GetComponent<TrackedDeviceGraphicRaycaster>().eventCamera;
+                var toggle = report.Find("GraphToggle").GetComponent<Button>();
+                Vector3 View(Transform target) => camera.transform.InverseTransformPoint(target.position);
+                Assert.AreEqual(0f, View(report).x, 0.01f);
+                void Press()
+                {
+                    Canvas.ForceUpdateCanvases();
+                    var hand = camera.transform.TransformPoint(0.18f, -0.2f, 0.25f);
+                    var target = toggle.transform.position;
+                    var events = EventSystem.current;
+                    var pointer = new TrackedDeviceEventData(events)
+                    {
+                        pointerId = -100, button = PointerEventData.InputButton.Left, layerMask = ~0,
+                        rayPoints = new List<Vector3> { hand, target + (target - hand).normalized * 0.1f }
+                    };
+                    var hits = new List<RaycastResult>();
+                    events.RaycastAll(pointer, hits);
+                    Assert.IsNotEmpty(hits);
+                    Assert.AreSame(toggle.gameObject, hits[0].gameObject);
+                    pointer.pointerCurrentRaycast = hits[0];
+                    pointer.position = hits[0].screenPosition;
+                    var pressed = ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, pointer, ExecuteEvents.pointerDownHandler);
+                    ExecuteEvents.Execute(pressed, pointer, ExecuteEvents.pointerUpHandler);
+                }
+                Press();
+                yield return null;
+                var graph = (RectTransform)report.Find("GraphRoot");
+                Assert.IsTrue(graph.gameObject.activeInHierarchy);
+                Assert.Less(View(report).x, 0f);
+                Assert.AreEqual(-View(report).x, View(graph).x, 0.01f);
+                Assert.AreEqual(View(report).z, View(graph).z, 0.01f);
+                Assert.Greater(graph.anchoredPosition.x, report.rect.width);
+                Assert.NotNull(graph.Find("node_ldl_particle"));
+                Assert.AreEqual(new Color32(132, 216, 255, 255), (Color32)graph.Find("label_ldl_particle").GetComponent<Graphic>().color);
+                Assert.NotNull(graph.Find("label_LDL_C"));
+                Assert.NotNull(graph.Find("edge_0_ldl_particle_APOB"));
+                foreach (var image in graph.GetComponentsInChildren<Image>()) Assert.IsFalse(image.raycastTarget);
+                Assert.IsTrue(report.Find("Return").GetComponent<Button>().isActiveAndEnabled);
+                Assert.IsTrue(report.Find("Restart").GetComponent<Button>().isActiveAndEnabled);
+                Press();
+                yield return null;
+                Assert.IsFalse(graph.gameObject.activeSelf);
+                Assert.AreEqual(0f, View(report).x, 0.01f);
+                Press();
+                yield return null;
+                Assert.AreSame(graph, report.Find("GraphRoot"));
+                Assert.IsTrue(graph.gameObject.activeSelf);
+                Assert.AreEqual(33, PlayerPrefs.GetInt(score));
+            }
+            finally
+            {
+                if (hadQuests) PlayerPrefs.SetString(quests, oldQuests); else PlayerPrefs.DeleteKey(quests);
+                if (hadMastered) PlayerPrefs.SetString(mastered, oldMastered); else PlayerPrefs.DeleteKey(mastered);
+                if (hadScore) PlayerPrefs.SetInt(score, oldScore); else PlayerPrefs.DeleteKey(score);
+                PlayerPrefs.Save();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator VesselTabs_EmulatorRightTriggerAndGripUseInitialHit()
         {
             SceneManager.LoadScene("VesselMicroWorld");

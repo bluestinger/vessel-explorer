@@ -27,6 +27,7 @@ namespace VesselExplorer.Gameplay
         public string[] options;
         public int answerIndex;
         public string explain;
+        public string review;
     }
 
     public class ChallengeData

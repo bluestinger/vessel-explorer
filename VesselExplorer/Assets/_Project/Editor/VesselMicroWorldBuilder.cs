@@ -779,19 +779,19 @@ namespace VesselExplorer.EditorTools
             rpBg.GetComponent<RectTransform>().sizeDelta = new Vector2(700f, 580f);
             rpBg.GetComponent<Image>().color = new Color(0.03f, 0.12f, 0.10f, 0.94f);
             UiStyler.StylePanelBackground(rpBg);
-            UiStyler.StyleTitle(CreateCanvasText(rpGo.transform, "Title", "学习报告 · Report", 34f,
+            UiStyler.StyleTitle(CreateCanvasText(rpGo.transform, "Title", "学习报告", 34f,
                 new Vector2(0f, 250f), new Vector2(640f, 50f)));
             var questLine = CreateCanvasText(rpGo.transform, "QuestLine", "", 28f,
-                new Vector2(0f, 185f), new Vector2(620f, 48f));
+                new Vector2(-158f, 195f), new Vector2(300f, 46f));
             var accLine = CreateCanvasText(rpGo.transform, "AccuracyLine", "", 28f,
-                new Vector2(0f, 125f), new Vector2(620f, 48f));
+                new Vector2(158f, 195f), new Vector2(300f, 46f));
             var mastered = CreateCanvasText(rpGo.transform, "MasteredLine", "", 24f,
-                new Vector2(0f, 25f), new Vector2(620f, 170f));
+                new Vector2(0f, 35f), new Vector2(640f, 248f));
             mastered.alignment = TextAlignmentOptions.TopLeft;
             var retBtn = CreateCanvasButton(rpGo.transform, "Return", "返回实验室",
-                new Vector2(-130f, -140f), new Vector2(240f, 50f));
+                new Vector2(-130f, -224f), new Vector2(240f, 50f));
             var restartBtn = CreateCanvasButton(rpGo.transform, "Restart", "重新探索",
-                new Vector2(130f, -140f), new Vector2(240f, 50f));
+                new Vector2(130f, -224f), new Vector2(240f, 50f));
             var reportPanel = rpGo.AddComponent<ReportPanelUI>();
             reportPanel.root = rpGo;
             reportPanel.questLine = questLine;
@@ -801,12 +801,12 @@ namespace VesselExplorer.EditorTools
             reportPanel.restartButton = restartBtn;
             SceneBuilder.MakePanelGrabbable(rpGo, rpFace, 310f); // P1-2
 
-            // P1-1: 报告期知识图谱(报告面板后方 3D 因果图, 掌握节点点亮)。
+            // 图谱由学习报告按钮展开，随结果页共同移动。
             var graphCtl = new GameObject("KnowledgeGraph");
             graphCtl.transform.SetParent(root.transform);
             var graph = graphCtl.AddComponent<KnowledgeGraphView>();
+            reportPanel.graph = graph;
             graph.environment = env;
-            graph.score = score;
             graph.nodeLitMaterial = Load<Material>("Assets/_Project/Art/Materials/KnowledgeNodeLit.mat");
             graph.nodeDimMaterial = Load<Material>("Assets/_Project/Art/Materials/KnowledgeNodeDim.mat");
             graph.edgeMaterial = Load<Material>("Assets/_Project/Art/Materials/KnowledgeEdge.mat");

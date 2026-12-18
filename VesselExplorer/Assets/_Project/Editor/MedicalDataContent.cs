@@ -161,15 +161,18 @@ namespace VesselExplorer.EditorTools
     { ""id"": ""c1"", ""question"": ""LDL 颗粒与临床指标 LDL-C 的关系是?"",
       ""options"": [ ""LDL 颗粒就是 LDL-C 指标"", ""LDL-C 反映 LDL 颗粒所携带的胆固醇浓度"", ""两者完全无关"", ""LDL-C 是 LDL 的蛋白质成分"" ],
       ""answerIndex"": 1,
-      ""explain"": ""LDL 是包含脂质与 ApoB 的脂蛋白颗粒; LDL-C 是它所携带胆固醇的化验指标, 两者是颗粒与指标的关系。"" },
+      ""explain"": ""LDL 是运输胆固醇的低密度脂蛋白颗粒。LDL-C 反映这些颗粒所携带的胆固醇浓度。"",
+      ""review"": ""<color=#72E5D2>LDL（低密度脂蛋白）</color>颗粒在血液中运输胆固醇。\n<color=#72E5D2>LDL-C（低密度脂蛋白胆固醇）</color>反映其携带的胆固醇浓度。\n<color=#72E5D2>ApoB（载脂蛋白 B）</color>是 LDL 颗粒的结构蛋白。"" },
     { ""id"": ""c2"", ""question"": ""PCSK9 对 LDL 受体的作用是?"",
       ""options"": [ ""促进 LDL 受体降解"", ""稳定 LDL 受体"", ""直接分解胆固醇"", ""与 LDL 受体无关"" ],
       ""answerIndex"": 0,
-      ""explain"": ""PCSK9 与肝细胞表面的 LDL 受体结合并促其降解, 受体减少后血液 LDL 更难被清除; 抑制剂类药物阻断的正是这一步。"" },
+      ""explain"": ""PCSK9 蛋白与肝细胞表面的 LDL 受体结合，促进受体降解。受体减少后，肝脏清除血液中 LDL 的能力下降。"",
+      ""review"": ""<color=#72E5D2>PCSK9（前蛋白转化酶枯草溶菌素/Kexin 9 型）</color>\n会促进 LDL 受体降解，使肝脏清除 LDL 的能力下降。"" },
     { ""id"": ""c3"", ""question"": ""泡沫细胞是如何形成的?"",
       ""options"": [ ""内皮细胞变异"", ""巨噬细胞吞噬大量脂质后转变而来"", ""红细胞聚集而成"", ""血浆蛋白沉淀而成"" ],
       ""answerIndex"": 1,
-      ""explain"": ""巨噬细胞吞噬修饰化 LDL 后胞浆充满脂滴, 转变为泡沫细胞——斑块的标志性细胞成分。"" }
+      ""explain"": ""巨噬细胞摄入大量经修饰的 LDL 后，细胞内逐渐积聚脂滴，可变成斑块中常见的泡沫细胞。"",
+      ""review"": ""巨噬细胞摄入大量经修饰的 LDL 后，可变成<color=#72E5D2>泡沫细胞</color>。"" }
   ]
 }";
 

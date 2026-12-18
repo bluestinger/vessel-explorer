@@ -30,6 +30,9 @@ namespace VesselExplorer.Gameplay
         {
             yield return null; // let QuestManager/ChallengeManager parse their data first
 
+            // A restored challenge may finish before the welcome audio has ended.
+            if (challenge != null) challenge.ChallengeFinished += ShowReport;
+
             Debug.Log($"[QuestFlow] wire: quests={(quests != null ? "ok" : "NULL")} " +
                 $"count={quests?.Quests.Count ?? -1} panel={(questPanel != null ? "ok" : "NULL")} " +
                 $"rows={questPanel?.rows?.Length ?? -1} rootActive={questPanel?.root?.activeSelf}");
@@ -71,14 +74,21 @@ namespace VesselExplorer.Gameplay
                 if (current != null) tutor?.SayTask(current.id, current.hint);
             }
 
-            if (challenge != null)
-                challenge.ChallengeFinished += _ =>
-                {
-                    reportPanel?.Show(score, quests, environment?.Database);
-                    questPanel?.Refresh(quests, false);
-                    SaveStore.SaveProgress(CompletedQuestIds(), score?.MasteredIds ?? (IEnumerable<string>)System.Array.Empty<string>(),
-                        score?.ChallengeTotal ?? 0, score?.ChallengeCorrect ?? 0);
-                };
+        }
+
+        void OnDestroy()
+        {
+            if (challenge != null) challenge.ChallengeFinished -= ShowReport;
+        }
+
+        void ShowReport(IReadOnlyList<ChallengeQuestion> questions)
+        {
+            arteryPanel?.SetActive(false);
+            infoBubble?.Hide();
+            questPanel?.Refresh(quests, false);
+            reportPanel?.Show(score, quests, environment?.Database, questions);
+            SaveStore.SaveProgress(CompletedQuestIds(), score?.MasteredIds ?? (IEnumerable<string>)System.Array.Empty<string>(),
+                score?.ChallengeTotal ?? 0, score?.ChallengeCorrect ?? 0);
         }
 
         void BeginChallengeSequence()
