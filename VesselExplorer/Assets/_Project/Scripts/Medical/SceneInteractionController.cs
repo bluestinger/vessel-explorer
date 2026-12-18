@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 using VesselExplorer.Core;
+using VesselExplorer.Gameplay;
 
 namespace VesselExplorer.Medical
 {
@@ -22,6 +23,7 @@ namespace VesselExplorer.Medical
         public Button experimentTab;
         public Button controlsTab;
         public Button settingsTab;
+        public Button resetButton;
         public GameObject experimentPage;
         public GameObject controlsPage;
         public GameObject settingsPage;
@@ -45,6 +47,34 @@ namespace VesselExplorer.Medical
                 demoButton.onClick.AddListener(() => macroPhageDemo?.RunDemo());
             if (hidePanelButton != null)
                 hidePanelButton.onClick.AddListener(() => infoBubble?.Hide());
+            if (resetButton != null && environment != null &&
+                environment.TryGetComponent<VesselContainment>(out var view))
+            {
+                // Commit on the first ray hit, before the reset moves the panel.
+                resetButton.gameObject.AddComponent<VesselTabPress>();
+                resetButton.onClick.AddListener(view.ResetView);
+            }
+        }
+
+        public void RestoreWindows()
+        {
+            var flow = environment.GetComponentInChildren<QuestFlowController>(true);
+            // Keep any ongoing quiz or report in control of its own visibility.
+            if (flow != null && (flow.quests?.AllDone == true ||
+                                 flow.challengePanel?.gameObject.activeSelf == true ||
+                                 flow.reportPanel?.gameObject.activeSelf == true))
+            {
+                flow.arteryPanel.SetActive(false);
+                return;
+            }
+            if (infoBubble != null) infoBubble.ResetPanel();
+            experimentPage.transform.parent.gameObject.SetActive(true);
+            ShowPage(experimentTab);
+            if (flow != null && flow.questPanel != null)
+            {
+                flow.questPanel.userHidden = false;
+                flow.questPanel.Refresh(flow.quests, true);
+            }
         }
 
         void BindTab(Button tab)

@@ -59,22 +59,14 @@ namespace VesselExplorer.EditorTools
                 new[] { GraphicsDeviceType.Vulkan, GraphicsDeviceType.OpenGLES3 });
 
             PlayerSettings.companyName = "VesselExplorer";
-            PlayerSettings.productName = "Vessel Explorer";
+            PlayerSettings.productName = "血管探险";
             var identifier = PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android);
             if (string.IsNullOrEmpty(identifier) || identifier.StartsWith("com.UnityTemplate"))
             {
                 PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.vesselxplorer.demo");
             }
 
-            // 4. Signing: project-owned debug keystore. PICO system >=5.11.0 caps
-            //    50 APKs per signature and iterated debug builds exhaust the shared
-            //    default debug key — a dedicated key resets the count.
-            //    DEMO CREDENTIALS ONLY; rotate before any release build.
-            PlayerSettings.Android.useCustomKeystore = true;
-            PlayerSettings.Android.keystoreName = "Keystore/vessel-explorer-debug.keystore";
-            PlayerSettings.Android.keystorePass = "vessel-demo-2026";
-            PlayerSettings.Android.keyaliasName = "vesseldebug";
-            PlayerSettings.Android.keyaliasPass = "vessel-demo-2026";
+            PlayerSettings.Android.useCustomKeystore = false;
 
             // 3. XR Plug-in Management: enable PICO loader on Android.
             EnablePicoLoader();

@@ -96,6 +96,12 @@ namespace VesselExplorer.Medical
                 env.HighlightRelated(_lastEntityId, false);
         }
 
+        public void ResetPanel()
+        {
+            HideByTimeout();
+            userHidden = false;
+        }
+
         /// <summary>显示到期自动收起(E-35: 超时隐藏 ≠ 手动关闭, 不置 userHidden —
         /// 否则开局 _hideAt=0 的那次收起会把面板"锁死", 之后选中实体不再弹出)。</summary>
         void Update()

@@ -65,6 +65,7 @@ namespace VesselExplorer.Core
         LabInput _leftInput, _rightInput;
         NearFarInteractor _tabRay;
         bool _tabDown;
+        bool _resetPending;
         float _reportAt;
 
         sealed class Grip
@@ -72,6 +73,8 @@ namespace VesselExplorer.Core
             public readonly Transform hand, shift, model;
             public readonly string side;
             public readonly float viewportX;
+            public Vector3 calibration;
+            public Pose? initialPose;
             readonly Transform _standby;
             readonly MeshRenderer[] _meshes;
             readonly MaterialPropertyBlock _tint = new MaterialPropertyBlock();
@@ -153,6 +156,47 @@ namespace VesselExplorer.Core
                 if (gripHint != null) gripHint.text = "拖方块到红圈，看到提示松手";
             }
             _reportAt = Time.unscaledTime + 2f;
+            if (_resetPending) ResetGrips();
+            else
+            {
+                UpdateGrips();
+                CaptureInitialPose(_left);
+                CaptureInitialPose(_right);
+            }
+        }
+
+        void CaptureInitialPose(Grip grip)
+        {
+            if (grip.hand == null || !grip.hand.gameObject.activeInHierarchy ||
+                grip.shift.localPosition != Vector3.zero) return;
+            var eye = _camera.transform;
+            grip.initialPose = new Pose(eye.InverseTransformPoint(grip.hand.position),
+                Quaternion.Inverse(eye.rotation) * grip.hand.rotation);
+        }
+
+        // Rebase the simulated hand and its ray together, once. Future input still
+        // moves the hand relative to this pose, even when the pose driver rewrites it.
+        public void ResetGrips()
+        {
+            _resetPending = _left == null || _right == null;
+            if (_resetPending) return;
+            void Recenter(Grip grip)
+            {
+                if (grip.hand == null) return;
+                var target = _camera.ViewportToWorldPoint(new Vector3(grip.viewportX, 0.225f, 0.54f));
+                var aim = _camera.ViewportToWorldPoint(new Vector3(grip.viewportX < .5f ? .35f : .65f, .5f, 1.4f));
+                var pose = Quaternion.LookRotation(aim - target, _camera.transform.up);
+                if (grip.initialPose is Pose home)
+                {
+                    target = _camera.transform.TransformPoint(home.position);
+                    pose = _camera.transform.rotation * home.rotation;
+                }
+                grip.shift.rotation = pose * Quaternion.Inverse(grip.hand.localRotation);
+                grip.calibration = _space.InverseTransformPoint(target) -
+                                   grip.shift.localRotation * grip.hand.localPosition;
+            }
+            Recenter(_left);
+            Recenter(_right);
             UpdateGrips();
         }
 
@@ -164,8 +208,12 @@ namespace VesselExplorer.Core
             _leftInput?.Reset();
             _rightInput?.Reset();
             _tabDown = false;
-            if (_left?.shift != null) _left.shift.localPosition = Vector3.zero;
-            if (_right?.shift != null) _right.shift.localPosition = Vector3.zero;
+            foreach (var grip in new[] { _left, _right })
+            {
+                if (grip?.shift == null) continue;
+                grip.calibration = Vector3.zero;
+                grip.shift.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+            }
             if (gameObject.activeInHierarchy && gameObject.scene.isLoaded)
             {
                 _left?.ShowStandby(false, Quaternion.identity);
@@ -207,8 +255,8 @@ namespace VesselExplorer.Core
 
             var hit = TabHit(_tabRay);
             Debug.Log($"[VesselTabs] right trigger={trigger} grip={grip} hit={(hit ? hit.name : "none")}");
-            // Never promote a grip to a generic UI click. Buttons such as Quit, sliders
-            // and the grab handle retain their normal XRI behaviour.
+            // Only the three tabs and Reset opt in. Quit, sliders and the grab
+            // handle retain their normal XRI behaviour.
             if (hit != null) hit.GetComponentInParent<VesselTabPress>()?.Press();
         }
 
@@ -371,18 +419,19 @@ namespace VesselExplorer.Core
         void Place(Grip grip, bool overlap, bool report)
         {
             if (grip.hand == null || grip.shift == null) return;
-            var raw = _space.TransformPoint(grip.hand.localPosition);
+            var rotated = grip.shift.localRotation * grip.hand.localPosition;
+            var raw = _space.TransformPoint(grip.calibration + rotated);
             var view = _camera.WorldToViewportPoint(raw);
             bool tracked = grip.hand.gameObject.activeInHierarchy;
             bool visible = tracked && !overlap && view.z >= 0.23f && view.z <= 1.2f &&
                            view.x >= 0.12f && view.x <= 0.88f &&
                            view.y >= 0.15f && view.y <= 0.85f;
             if (visible)
-                grip.shift.localPosition = Vector3.zero;
+                grip.shift.localPosition = grip.calibration;
             else
             {
                 var target = _camera.ViewportToWorldPoint(new Vector3(grip.viewportX, 0.225f, 0.54f));
-                grip.shift.localPosition = _space.InverseTransformPoint(target) - grip.hand.localPosition;
+                grip.shift.localPosition = _space.InverseTransformPoint(target) - rotated;
             }
 
             grip.ShowStandby(!tracked, _camera.transform.rotation);

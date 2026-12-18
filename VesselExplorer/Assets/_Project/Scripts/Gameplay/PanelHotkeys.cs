@@ -45,6 +45,9 @@ namespace VesselExplorer.Gameplay
                 if (!pressed) continue;
 
                 var showing = !b.panel.activeSelf;
+                // Let users reach Settings even after leaving a window behind.
+                if (showing && b.panel.TryGetComponent<Medical.FaceCamera>(out var face))
+                    face.Recall();
                 b.panel.SetActive(showing);
                 SyncUserHidden(b.panel, showing);
                 Debug.Log($"[Hotkeys] {b.key}/{b.xrButton} → {(showing ? "显示" : "隐藏")} {b.panel.name}");

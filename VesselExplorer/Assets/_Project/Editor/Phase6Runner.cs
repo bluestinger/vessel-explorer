@@ -39,20 +39,6 @@ namespace VesselExplorer.EditorTools
             }
         }
 
-        /// <summary>
-        /// 签名四件套**不跨 batch 会话持久化**(ProjectSettings.asset 无 keystore 字段),
-        /// 出包会话内必须重新应用。与 ProjectBootstrap 保持一致(⚠️ 正式发布前轮换 keystore)。
-        /// </summary>
-        static void ApplyAndroidSigning()
-        {
-            PlayerSettings.Android.useCustomKeystore = true;
-            PlayerSettings.Android.keystoreName = "Keystore/vessel-explorer-debug.keystore";
-            PlayerSettings.Android.keystorePass = "vessel-demo-2026";
-            PlayerSettings.Android.keyaliasName = "vesseldebug";
-            PlayerSettings.Android.keyaliasPass = "vessel-demo-2026";
-            Debug.Log($"[Phase6] Signing applied: {PlayerSettings.Android.keystoreName} / {PlayerSettings.Android.keyaliasName}");
-        }
-
         /// <summary>部署前预检(结果写日志, 不阻断): 签名/后端/场景/输入处理。</summary>
         public static void Preflight()
         {
@@ -62,9 +48,8 @@ namespace VesselExplorer.EditorTools
                 "Build target = Android", ref ok);
             Check(() => PlayerSettings.GetScriptingBackend(NamedBuildTarget.Android)
                 == ScriptingImplementation.IL2CPP, "Scripting backend = IL2CPP", ref ok);
-            Check(() => PlayerSettings.Android.useCustomKeystore
-                && !string.IsNullOrEmpty(PlayerSettings.Android.keystoreName),
-                $"Custom keystore = {PlayerSettings.Android.keystoreName}", ref ok);
+            Check(() => !PlayerSettings.Android.useCustomKeystore,
+                "Local debug signing", ref ok);
             Check(() => (int)PlayerSettings.Android.minSdkVersion >= 29,
                 "minSdk >= 29", ref ok);
             Check(() =>
@@ -101,7 +86,7 @@ namespace VesselExplorer.EditorTools
         public static void Build()
         {
             ApplyPicoRequirements();
-            ApplyAndroidSigning();
+            PlayerSettings.Android.useCustomKeystore = false;
             Directory.CreateDirectory(Path.GetDirectoryName(OutputPath));
             var options = new BuildPlayerOptions
             {

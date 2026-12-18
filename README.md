@@ -28,7 +28,7 @@ PICO Space Program 2026 参赛项目 · Unity 6000.3.30f1 · PICO VR · 中文�
 | --- | --- |
 | 生理实验（默认） | 调节血流速度、血管截面和运动刺激。每行右侧显示当前值，下方显示心率、自主神经和合成流速 |
 | 场景控制 | 切换正常与病变状态、暂停或恢复血流、反转流向、运行吞噬演示、关闭知识面板 |
-| 设置 | 调节全局音量、查看面板快捷键、退出应用。音量自动保存 |
+| 设置 | 调节音量、查看快捷键、一键复位或退出。复位会恢复入口视点、模拟手柄和面板位置，保留任务进度和音量 |
 
 | 操作 | PICO 真机手柄 | Unity 编辑器 |
 | --- | --- | --- |
@@ -68,6 +68,6 @@ PICO Space Program 2026 参赛项目 · Unity 6000.3.30f1 · PICO VR · 中文�
 | 任务、导师与挑战 | [任务数据](VesselExplorer/Assets/_Project/Data/Quests/) · [流程与计分](VesselExplorer/Assets/_Project/Scripts/Gameplay/) |
 | 资产复核与打包 | [资产检查](tools/verify_vessel.py) · [Android 构建入口](VesselExplorer/Assets/_Project/Editor/Phase6Runner.cs) · [演示视频流程](VesselExplorer/Documentation/演示视频录制流程.md) |
 
-导师使用预置台词和合成语音。PCSK9 来自 [RCSB PDB 2P4E](https://www.rcsb.org/structure/2P4E)，当前模型包含 4,398 个原子、140,736 个三角面，按碳、氮、氧、硫分色。血管、细胞与斑块由项目生成。实验室和血管场景均关闭持续环境音，保留导师语音、操作及任务提示音。
+导师使用预置台词和合成语音。PCSK9 来自 [RCSB PDB 2P4E](https://www.rcsb.org/structure/2P4E)，当前模型包含 4,398 个原子、140,736 个三角面，按碳、氮、氧、硫分色。血管、细胞与斑块由项目生成。开场和实验室播放原创配乐《微流》。进入血管后，配乐淡出，血流与心跳声循环播放。导师讲解期间环境音自动调低。
 
 仓库代码采用 [MIT 许可](LICENSE)。外部数据、SDK、字体和配音的来源及分发条件请分别核对[素材登记](VesselExplorer/Documentation/AssetCredits.md)。发布前还应复核中文字体和签名配置。当前版本的头显交互、可读性及帧率仍需按设备实测。

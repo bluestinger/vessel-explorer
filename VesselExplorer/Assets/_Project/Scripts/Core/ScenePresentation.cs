@@ -86,7 +86,7 @@ namespace VesselExplorer.Core
                 // SceneInteractionController assigns the active tab color in Awake.
                 if (!button.name.EndsWith("Tab", System.StringComparison.Ordinal))
                     button.image.color = button.name == "QuitButton" ? new Color32(128, 49, 64, 255)
-                        : button.name == "PhagocytosisDemo" || button.name == "Next" ? new Color32(13, 118, 118, 255)
+                        : button.name == "PhagocytosisDemo" || button.name == "Next" || button.name == "ResetButton" ? new Color32(13, 118, 118, 255)
                         : new Color32(36, 78, 101, 255);
                 var colors = button.colors;
                 colors.colorMultiplier = 1.32f;

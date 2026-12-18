@@ -36,3 +36,9 @@ crashlytics-build.properties
 
 # Asset Store tools
 /[Aa]ssets/AssetStoreTools*
+
+# Keep Android signing material on the developer machine.
+/Keystore/
+*.keystore
+*.jks
+__pycache__/

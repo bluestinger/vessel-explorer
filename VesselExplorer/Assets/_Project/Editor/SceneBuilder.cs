@@ -552,7 +552,7 @@ namespace VesselExplorer.EditorTools
         }
 
         /// <summary>
-        /// 仅在交互事件发生时播放音效并提供触觉反馈。场景空闲时不播放循环底噪。
+        /// 两个场景共用交互音效与触觉反馈。仅血管场景启用独立的血流环境音。
         /// catalog 缺失时仅告警 — 音频管线整体可选。
         /// </summary>
         public static void EnsureAudioAndHaptics(AudioCatalog catalog)

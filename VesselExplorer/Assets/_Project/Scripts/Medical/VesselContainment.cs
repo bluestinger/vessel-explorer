@@ -1,6 +1,8 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.XR.Interaction.Toolkit.Locomotion.Gravity;
+using UnityEngine.XR.Interaction.Toolkit.Interactors;
+using VesselExplorer.Core;
 
 namespace VesselExplorer.Medical
 {
@@ -105,14 +107,35 @@ namespace VesselExplorer.Medical
         public void ResetView()
         {
             if (xrOrigin == null) return;
+            // Release held panels before moving the rig. Leave physical tracking intact.
+            foreach (var interactor in xrOrigin.GetComponentsInChildren<XRBaseInteractor>(true))
+                if (interactor.hasSelection && interactor.interactionManager != null)
+                    interactor.interactionManager.CancelInteractorSelection((IXRSelectInteractor)interactor);
+
             xrOrigin.SetPositionAndRotation(_spawnPos, _spawnRot);
             if (xrCamera != null)
             {
+                var heading = Vector3.ProjectOnPlane(xrCamera.transform.forward, Vector3.up);
+                if (heading.sqrMagnitude > 0.0001f)
+                {
+                    float yaw = Vector3.SignedAngle(heading, _spawnRot * Vector3.forward, Vector3.up);
+                    xrOrigin.rotation = Quaternion.AngleAxis(yaw, Vector3.up) * _spawnRot;
+                }
                 var eye = xrCamera.transform.position;
                 xrOrigin.position += new Vector3(_spawnPos.x - eye.x, transform.position.y - eye.y, _spawnPos.z - eye.z);
             }
             _report = true;
             ConstrainView();
+            var hands = xrOrigin.GetComponent<EmulatorControllerView>();
+#if UNITY_EDITOR
+            if (hands == null && FindFirstObjectByType<UnityEngine.XR.Interaction.Toolkit.Inputs.Simulation.XRInteractionSimulator>() != null)
+                hands = xrOrigin.gameObject.AddComponent<EmulatorControllerView>();
+#endif
+            if (hands != null) hands.ResetGrips();
+            foreach (var handle in GetComponentsInChildren<PanelHandle>(true))
+                if (handle.face != null) handle.face.Recall();
+            GetComponentInChildren<SceneInteractionController>(true)?.RestoreWindows();
+            Debug.Log("[VesselView] reset to entrance");
         }
     }
 

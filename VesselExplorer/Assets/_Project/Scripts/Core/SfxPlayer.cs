@@ -9,9 +9,8 @@ using VesselExplorer.Medical;
 namespace VesselExplorer.Core
 {
     /// <summary>
-    /// EventBus-driven SFX playback (2D one-shots). Wired with an AudioCatalog
-    /// by the scene builders; missing clips are skipped silently so the TTS
-    /// pipeline can be optional.
+    /// Scene-local one-shots and a separate, quiet vessel loop. The opening
+    /// music is owned by the persistent GameManager.
     /// </summary>
     public class SfxPlayer : MonoBehaviour
     {
@@ -19,6 +18,8 @@ namespace VesselExplorer.Core
         [Range(0f, 1f)] public float volume = 0.8f;
 
         AudioSource _source;
+        AudioSource _ambience;
+        AudioSource _tutorVoice;
         ChallengeManager _challenge;
 
         void Awake()
@@ -26,10 +27,37 @@ namespace VesselExplorer.Core
             _source = gameObject.AddComponent<AudioSource>();
             _source.playOnAwake = false;
             _source.spatialBlend = 0f;
+            if (gameObject.scene.name != SceneNames.VesselMicroWorld ||
+                catalog == null || catalog.vesselAmbience == null) return;
+
+            var bed = new GameObject("VesselAmbience");
+            bed.transform.SetParent(transform, false);
+            _ambience = bed.AddComponent<AudioSource>();
+            _ambience.playOnAwake = false;
+            _ambience.spatialBlend = 0f;
+            _ambience.loop = true;
+            _ambience.clip = catalog.vesselAmbience;
+            _ambience.volume = 0f;
+            _tutorVoice = FindFirstObjectByType<TutorController>()?.voiceSource;
+        }
+
+        void Update()
+        {
+            if (_ambience == null) return;
+            // Quickly make room for speech, then return to the normal level gently.
+            bool speaking = _tutorVoice != null && _tutorVoice.isPlaying;
+            float target = speaking ? 0.055f : 0.19f;
+            _ambience.volume = Mathf.MoveTowards(_ambience.volume, target,
+                (speaking ? 1.1f : 0.18f) * Time.unscaledDeltaTime);
         }
 
         void OnEnable()
         {
+            if (_ambience != null)
+            {
+                _ambience.volume = 0f;
+                _ambience.Play();
+            }
             EventBus.Subscribe<MedicalObjectSelected>(OnMedicalSelected);
             EventBus.Subscribe<QuestCompletedSignal>(OnQuestCompleted);
             EventBus.Subscribe<ChallengeFinishedSignal>(OnChallengeFinished);
@@ -38,6 +66,7 @@ namespace VesselExplorer.Core
 
         void OnDisable()
         {
+            if (_ambience != null) _ambience.Stop();
             EventBus.Unsubscribe<MedicalObjectSelected>(OnMedicalSelected);
             EventBus.Unsubscribe<QuestCompletedSignal>(OnQuestCompleted);
             EventBus.Unsubscribe<ChallengeFinishedSignal>(OnChallengeFinished);

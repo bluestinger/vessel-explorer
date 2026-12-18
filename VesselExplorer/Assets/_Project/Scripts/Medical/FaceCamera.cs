@@ -34,6 +34,12 @@ namespace VesselExplorer.Medical
 
         void OnEnable() => _anchored = false; // 重新显示/激活时立即面向用户
 
+        public void Recall()
+        {
+            followPosition = true;
+            _anchored = false;
+        }
+
         void Start()
         {
             if (!followPosition || !(transform is RectTransform)) return;

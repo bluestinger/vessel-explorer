@@ -104,19 +104,26 @@ def main():
     author=(PROJECT/'Editor/MedicalDataContent.cs').read_text()
     assert all(e['knowledge']['description'] in author for e in entities if e['id'] in ('pcsk9','plaque'))
     wav=PROJECT/'Audio/Ambience/ambience_vessel.wav'
-    # The archived loops stay reproducible but are not played in either scene.
+    # The loop is created at runtime. A second, baked source would play it twice.
+    opening = PROJECT.parent/'Resources/VesselOverture.wav'
+    with wave.open(str(opening)) as intro:
+        assert (intro.getnchannels(),intro.getsampwidth(),intro.getframerate(),intro.getnframes())==(2,2,44100,44100*48)
+    icon = PROJECT/'Art/VesselExplorer.png'
+    assert struct.unpack('>II', icon.read_bytes()[16:24]) == (1024,1024)
+    settings = (PROJECT.parents[1]/'ProjectSettings/ProjectSettings.asset').read_text()
+    assert 'm_Icon: {fileID: 2800000, guid: ' + guid(icon) in settings
     catalog = (PROJECT/'Data/AudioCatalog.asset').read_text()
-    archived = [guid(wav), guid(PROJECT/'Audio/Ambience/ambience_lab.wav')]
-    assert all(clip in catalog for clip in archived)
+    assert 'vesselAmbience: {fileID: 8300000, guid: ' + guid(wav) in catalog
+    loops = [guid(wav), guid(PROJECT/'Audio/Ambience/ambience_lab.wav')]
     for current in ((PROJECT/'Scenes/MedicalLab.unity').read_text(), scene):
-        assert not any(clip in current for clip in archived)
+        assert not any(clip in current for clip in loops)
         assert '  m_Name: Ambience\n' not in current
         assert 'VesselExplorer.Core.SfxPlayer' in current and 'VesselExplorer.Core.HapticsFeedback' in current
         for source in re.findall(r'^AudioSource:\n(.*?)(?=^--- !u!|\Z)', current, re.S | re.M):
             assert '  Loop: 1\n' not in source
             assert '  m_PlayOnAwake: 1\n' not in source
     assert re.search(r'voiceSource: \{fileID: [1-9]\d*\}', scene)
-    print('Lab and vessel have no background loops. Interaction sources and tutor voice are wired.')
+    print('App icon, opening music and vessel audio references OK. No duplicate baked loops.')
     with tempfile.TemporaryDirectory() as scratch:
         audio_gen.gen_vessel(scratch)
         assert wav.read_bytes()==(Path(scratch)/wav.name).read_bytes()

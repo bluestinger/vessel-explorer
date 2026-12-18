@@ -393,8 +393,10 @@ namespace VesselExplorer.EditorTools
                 120f, 0f, 1f, 1f, out var volumeValue);
             CreateCanvasText(settings, "Shortcuts", "A / X  或  M    显示或隐藏微观世界\nB / Y  或  N    显示或隐藏任务进度",
                 24f, new Vector2(0f, 8f), new Vector2(610f, 94f));
+            var reset = CreateCanvasButton(settings, "ResetButton", "一键复位",
+                new Vector2(-159f, -112f), new Vector2(296f, 78f));
             var quit = CreateCanvasButton(settings, "QuitButton", "退出应用",
-                new Vector2(0f, -112f), new Vector2(306f, 70f));
+                new Vector2(159f, -112f), new Vector2(296f, 78f));
             quit.image.color = new Color(0.58f, 0.19f, 0.23f);
             var ctlGo = new GameObject("SettingsCtl");
             ctlGo.transform.SetParent(root.transform);
@@ -429,6 +431,7 @@ namespace VesselExplorer.EditorTools
             controller.experimentTab = experimentTab;
             controller.controlsTab = controlsTab;
             controller.settingsTab = settingsTab;
+            controller.resetButton = reset;
             controller.experimentPage = experiment.gameObject;
             controller.controlsPage = controls.gameObject;
             controller.settingsPage = settings.gameObject;

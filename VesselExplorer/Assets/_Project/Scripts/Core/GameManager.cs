@@ -38,6 +38,9 @@ namespace VesselExplorer.Core
             }
             Instance = this;
             DontDestroyOnLoad(gameObject);
+            var music = new GameObject("OpeningMusic");
+            music.transform.SetParent(transform, false);
+            music.AddComponent<OpeningMusic>();
         }
 
         void OnDestroy()

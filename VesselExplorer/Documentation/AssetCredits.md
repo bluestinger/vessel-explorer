@@ -55,9 +55,13 @@
 - VFX Graph Samples(GitHub):流线/紊流效果思路 —— 已按 assets.md §3 要求以 Particle System(Trails 模块)低成本迁移,未引入 VFX Graph(真机 Compute 验证前不上)。
 
 
+## 应用图标
+
+项目作者提供了红细胞与青色箭头的正方形 WebP 原图。工程内的 `Assets/_Project/Art/VesselExplorer.png` 保留原图构图，等比缩放为 1024 × 1024。
+
 ## 血管微观世界的自制资产
 
 - 红细胞网格由 `Phase2Assets.BuildBiconcaveDisc` 生成。16 分段版本共 98 个顶点、192 个三角形。
 - 内皮纹理由 `EndotheliumTexture.Bake` 计算。表面明暗与剪切应力顶点色通过 `VesselWss.shader` 合成。
 - 斑块为程序化教学剖面，模型脚本为 `tools/bake_plaque.py`。颜色、凸起和剖面大小用于讲解，未经临床标定。
-- 环境音由 `tools/audio_gen.py --vessel-only` 合成，未引入第三方录音。
+- 血流与心跳声由原工程的 `tools/audio_gen.py --vessel-only` 合成，未引入第三方录音。场景循环播放 `Assets/_Project/Audio/Ambience/ambience_vessel.wav`，时长 12 秒，立体声。

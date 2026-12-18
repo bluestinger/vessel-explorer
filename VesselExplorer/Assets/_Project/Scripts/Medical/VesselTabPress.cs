@@ -5,7 +5,7 @@ using UnityEngine.XR.Interaction.Toolkit.UI;
 
 namespace VesselExplorer.Medical
 {
-    /// <summary>Commit XR tab selection before trigger release moves the ray off the strip.</summary>
+    /// <summary>Commit tabs and reset on the initial XR hit, before the ray moves.</summary>
     [DisallowMultipleComponent, RequireComponent(typeof(Button))]
     public sealed class VesselTabPress : MonoBehaviour, IPointerDownHandler
     {

@@ -405,28 +405,174 @@ namespace VesselExplorer.Tests
         }
 
         [UnityTest]
-        public IEnumerator LabAndVessel_NoBackgroundLoops_KeepInteractionAndTutorAudio()
+        public IEnumerator OpeningMusic_CrossfadesToSingleVesselLoop_AndBack()
         {
+            SceneManager.LoadScene("Bootstrap");
+            yield return null;
+            var opening = GameObject.Find("OpeningMusic").GetComponent<AudioSource>();
+            Assert.AreEqual("VesselOverture", opening.clip.name);
+            Assert.AreEqual(48f, opening.clip.length, .1f);
+            Assert.IsTrue(opening.loop);
+            Assert.AreEqual(0f, opening.spatialBlend);
+            Assert.NotNull(Camera.main.GetComponent<AudioListener>());
             foreach (var scene in new[] { "MedicalLab", "VesselMicroWorld" })
             {
                 SceneManager.LoadScene(scene);
                 yield return null;
-                yield return null;
-                Assert.IsNull(GameObject.Find("Ambience"), scene);
+                yield return new WaitForSecondsRealtime(.6f);
+                Assert.AreSame(opening, GameObject.Find("OpeningMusic").GetComponent<AudioSource>());
+                if (scene == "MedicalLab")
+                {
+                    Assert.AreEqual("VesselOverture", opening.clip.name);
+                    Assert.Greater(opening.volume, 0f);
+                }
+                else
+                {
+                    Assert.IsFalse(opening.isPlaying);
+                    Assert.IsNull(opening.clip);
+                }
                 var sfx = GameObject.Find("SfxPlayer").GetComponent<AudioSource>();
                 Assert.IsTrue(sfx.isActiveAndEnabled && !sfx.mute && sfx.volume > 0f, scene);
+                Assert.IsFalse(sfx.loop);
+                var bed = sfx.transform.Find("VesselAmbience")?.GetComponent<AudioSource>();
+                int loopCount = 0;
                 foreach (var source in Object.FindObjectsByType<AudioSource>(FindObjectsSortMode.None))
                 {
-                    if (source.gameObject.scene.name != scene) continue;
-                    Assert.IsFalse(source.loop && (source.playOnAwake || source.isPlaying),
-                        scene + " has a looping source on " + source.name);
+                    if (source.gameObject.scene.name != scene || !source.loop) continue;
+                    ++loopCount;
+                    Assert.AreSame(bed, source);
                 }
                 if (scene == "VesselMicroWorld")
                 {
+                    Assert.AreEqual(1, loopCount);
+                    Assert.NotNull(bed);
+                    Assert.IsTrue(bed.isActiveAndEnabled && !bed.mute && bed.loop);
+                    Assert.AreEqual("ambience_vessel", bed.clip.name);
+                    Assert.AreEqual(12f, bed.clip.length, .01f);
+                    Assert.AreEqual(2, bed.clip.channels);
+                    Assert.AreEqual(0f, bed.spatialBlend);
+                    Assert.That(bed.volume, Is.InRange(.001f, .19f));
                     var voice = GameObject.Find("TutorNPC").GetComponent<AudioSource>();
                     Assert.IsTrue(voice.isActiveAndEnabled && !voice.mute && voice.volume > 0f);
                     Assert.IsFalse(voice.loop || voice.playOnAwake);
+                    // Batch-mode runners can have audio output disabled. If speech is
+                    // audible, the background should be playing quietly alongside it.
+                    if (voice.isPlaying)
+                    {
+                        Assert.IsTrue(bed.isPlaying);
+                        Assert.AreEqual(.055f, bed.volume, .002f);
+                    }
+                    voice.Stop();
+                    yield return new WaitForSecondsRealtime(1.2f);
+                    Assert.AreEqual(.19f, bed.volume, .002f);
+                    Assert.AreSame(bed, sfx.transform.Find("VesselAmbience").GetComponent<AudioSource>());
                 }
+                else
+                {
+                    Assert.IsNull(bed);
+                    Assert.AreEqual(0, loopCount);
+                }
+            }
+            SceneManager.LoadScene("MedicalLab");
+            yield return null;
+            Assert.IsNull(GameObject.Find("VesselAmbience"));
+            Assert.AreEqual("VesselOverture", opening.clip.name);
+        }
+
+        [UnityTest]
+        public IEnumerator VesselReset_RestoresRigHandsAndWindows_PreservesProgress()
+        {
+            const string key = "ve.completedQuests";
+            bool had = PlayerPrefs.HasKey(key);
+            string previous = PlayerPrefs.GetString(key);
+            try
+            {
+                PlayerPrefs.SetString(key, "q_plaque");
+                SceneManager.LoadScene("VesselMicroWorld");
+                yield return null;
+                yield return null;
+                var env = GameObject.Find("VesselEnvironment").transform;
+                var panel = env.Find("ArteryPanel");
+                var quest = env.Find("QuestPanel");
+                var rig = Object.FindFirstObjectByType<XROrigin>();
+                var cam = rig.Camera;
+                float entrance = cam.transform.position.z;
+                float volume = AudioListener.volume;
+                var type = System.Type.GetType("VesselExplorer.Core.EmulatorControllerView, Assembly-CSharp", true);
+                var space = rig.CameraFloorOffsetObject.transform;
+                space.Find("Right Controller").gameObject.SetActive(false);
+                space.Find("Left Controller").gameObject.SetActive(false);
+                var controller = (Behaviour)rig.gameObject.AddComponent(type);
+                yield return null;
+                var right = space.Find("Right Grip Offset/Right Controller");
+                var left = space.Find("Left Grip Offset/Left Controller");
+                right.gameObject.SetActive(true);
+                left.gameObject.SetActive(true);
+                var slider = panel.Find("ExperimentPage/FlowSpeedSlider").GetComponent<Slider>();
+                slider.value = 1.5f;
+                var reset = panel.Find("SettingsPage/ResetButton").GetComponent<Button>();
+                var quit = panel.Find("SettingsPage/QuitButton").GetComponent<Button>();
+                for (int i = 0; i < 2; i++)
+                {
+                    rig.transform.position += new Vector3(.4f, .2f, 9f);
+                    rig.transform.Rotate(Vector3.up, 105f);
+                    right.localRotation = Quaternion.Euler(5, 90, 0);
+                    right.localPosition = Vector3.right * 2f;
+                    left.localPosition = Vector3.left * 2f;
+                    foreach (var window in new[] { panel, quest })
+                    {
+                        var face = window.GetComponent("FaceCamera");
+                        face.GetType().GetField("followPosition").SetValue(face, false);
+                        window.position = Vector3.back * 12f;
+                    }
+                    quest.gameObject.SetActive(false);
+                    panel.Find("SettingsTab").GetComponent<Button>().onClick.Invoke();
+                    Assert.IsTrue(reset.isActiveAndEnabled && reset.interactable && reset.image.raycastTarget);
+                    Assert.Less(reset.transform.localPosition.x, quit.transform.localPosition.x);
+                    if (i == 0) reset.onClick.Invoke();
+                    else
+                    {
+                        var pointer = new TrackedDeviceEventData(EventSystem.current)
+                        {
+                            button = PointerEventData.InputButton.Left, eligibleForClick = true
+                        };
+                        ExecuteEvents.ExecuteHierarchy(reset.gameObject, pointer, ExecuteEvents.pointerDownHandler);
+                        Assert.IsFalse(pointer.eligibleForClick);
+                    }
+                    controller.SendMessage("UpdateGrips");
+                    foreach (var hand in new[] { left, right })
+                    {
+                        var screen = cam.WorldToViewportPoint(hand.position);
+                        Assert.AreEqual(hand == left ? .23f : .77f, screen.x, .01f);
+                        Assert.AreEqual(.225f, screen.y, .01f);
+                        Assert.AreEqual(.54f, screen.z, .01f);
+                        Assert.Less(Vector3.Distance(hand.position, hand.Find("Near-Far Interactor").position), .01f);
+                    }
+                    var first = right.position;
+                    right.localPosition += Vector3.up * .02f;
+                    controller.SendMessage("UpdateGrips");
+                    Assert.AreEqual(.02f, Vector3.Distance(first, right.position), .002f);
+                    yield return null;
+                    yield return null;
+                    Assert.AreEqual(0f, cam.transform.position.x, .02f);
+                    Assert.AreEqual(0f, cam.transform.position.y, .02f);
+                    Assert.AreEqual(entrance, cam.transform.position.z, .02f);
+                    Assert.Greater(Vector3.Dot(cam.transform.forward, Vector3.forward), .95f);
+                    Assert.IsTrue(quest.gameObject.activeInHierarchy);
+                    Assert.IsTrue(panel.Find("ExperimentPage").gameObject.activeInHierarchy);
+                    Assert.IsFalse(reset.gameObject.activeInHierarchy);
+                    Assert.IsFalse(env.Find("InfoBubble").gameObject.activeSelf);
+                    Assert.Less(cam.WorldToViewportPoint(quest.position).x, .5f);
+                    Assert.Greater(cam.WorldToViewportPoint(panel.position).x, .5f);
+                    Assert.AreEqual(1.5f, slider.value, .01f);
+                    Assert.AreEqual(volume, AudioListener.volume);
+                    Assert.AreEqual("q_plaque", PlayerPrefs.GetString(key));
+                }
+            }
+            finally
+            {
+                if (had) PlayerPrefs.SetString(key, previous);
+                else PlayerPrefs.DeleteKey(key);
             }
         }
 
