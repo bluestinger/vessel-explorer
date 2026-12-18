@@ -56,8 +56,9 @@ namespace VesselExplorer.Tests
             Assert.IsTrue(floor.enabled && !floor.isTrigger && floor.bounds.size.y >= 0.5f);
             Assert.AreEqual(0f, floor.bounds.max.y, 0.001f);
             var cube = GameObject.Find("InteractableCube").GetComponent<Rigidbody>();
-            Assert.IsFalse(cube.useGravity);
-            Assert.IsTrue(cube.GetComponent<XRGrabInteractable>().forceGravityOnDetach);
+            Assert.IsTrue(cube.isKinematic && !cube.useGravity);
+            var cubeGrab = cube.GetComponent<XRGrabInteractable>();
+            Assert.IsFalse(cubeGrab.forceGravityOnDetach || cubeGrab.throwOnDetach);
             float y = cube.position.y;
             yield return new WaitForFixedUpdate();
             yield return new WaitForFixedUpdate();
@@ -210,13 +211,19 @@ namespace VesselExplorer.Tests
             {
                 press.manualPerformed = down;
                 press.manualValue = down ? 1 : 0;
-                preview.SendMessage("PollCubeInputs");
+                preview.SendMessage("PollLabInputs");
             }
             var manager = ray.interactionManager;
             if (ray.IsHovering(cube)) manager.HoverExit(ray, (IXRHoverInteractable)cube);
+            var entrance = GameObject.Find("ArteryEntrance").GetComponent<XRSimpleInteractable>();
+            if (ray.IsHovering(entrance)) manager.HoverExit(ray, (IXRHoverInteractable)entrance);
             Trigger(false);
             Trigger(true);
             Assert.IsFalse(ray.selectInput.ReadIsPerformed(), "A UI press should stay a UI press");
+            manager.HoverEnterUnconditionally(ray, entrance);
+            Trigger(true);
+            Assert.IsFalse(ray.selectInput.ReadIsPerformed(), "Dragging a slider across the portal must not enter");
+            manager.HoverExit(ray, (IXRHoverInteractable)entrance);
             manager.HoverEnterUnconditionally(ray, cube);
             Assert.IsTrue(ray.IsHovering(cube));
             Assert.Greater(Tint().g, Tint().r, "The cube should turn teal when aimed at");
@@ -249,6 +256,10 @@ namespace VesselExplorer.Tests
             manager.HoverExit(ray, (IXRHoverInteractable)cube);
             Trigger(true);
             Assert.IsTrue(ray.selectInput.ReadIsPerformed(), "The cube should stay grabbed away from the initial hit");
+            // The controller ray reaches the ring while the cube is still in front of it.
+            origin.forward = (entrance.transform.position - origin.position).normalized;
+            cube.ProcessInteractable(XRInteractionUpdateOrder.UpdatePhase.Dynamic);
+            Assert.Greater(Vector3.Distance(cube.transform.position, entrance.transform.position), 0.7f);
             Trigger(false);
             Assert.IsTrue(ray.selectInput.ReadWasCompletedThisFrame());
             Assert.IsFalse(ray.selectInput.ReadIsPerformed());
@@ -256,6 +267,80 @@ namespace VesselExplorer.Tests
             Assert.IsFalse(cube.isSelected);
             preview.enabled = false;
             Assert.IsNull(ray.selectInput.bypass);
+            yield return null;
+            Assert.AreEqual("VesselMicroWorld", SceneManager.GetActiveScene().name);
+        }
+
+        [UnityTest]
+        public IEnumerator MedicalLab_MissedDropReturnsHomeAndProjectedDropEnters()
+        {
+            SceneManager.LoadScene("MedicalLab");
+            yield return null;
+            yield return null;
+            var rig = Object.FindFirstObjectByType<XROrigin>();
+            var hand = rig.CameraFloorOffsetObject.transform.Find("Right Controller");
+            hand.gameObject.SetActive(true);
+            var ray = hand.GetComponentInChildren<NearFarInteractor>(true);
+            var cube = GameObject.Find("InteractableCube").GetComponent<XRGrabInteractable>();
+            var home = new Pose(cube.transform.position, cube.transform.rotation);
+            var entrance = GameObject.Find("ArteryEntrance").transform;
+            var aim = ray.curveOrigin;
+            var eye = rig.Camera.transform;
+            ray.StartManualInteraction((IXRSelectInteractable)cube);
+            Assert.IsTrue(cube.isSelected);
+            aim.forward = Vector3.left;
+            cube.transform.SetPositionAndRotation(new Vector3(-1f, 0.25f, 1f), Quaternion.Euler(25f, 45f, 80f));
+            ray.EndManualInteraction();
+            yield return new WaitForFixedUpdate();
+            yield return null;
+            Assert.AreEqual("MedicalLab", SceneManager.GetActiveScene().name);
+            Assert.Less(Vector3.Distance(home.position, cube.transform.position), 0.001f);
+            Assert.Less(Quaternion.Angle(home.rotation, cube.transform.rotation), 0.01f);
+
+            // The trigger can be used again without reaching for the floor. A cube
+            // in front of the ring can visually overlap it without collider contact.
+            hand.gameObject.SetActive(true);
+            ray.StartManualInteraction((IXRSelectInteractable)cube);
+            Assert.IsTrue(cube.isSelected);
+            aim.forward = Vector3.left;
+            cube.transform.position = Vector3.Lerp(eye.position, entrance.position, 0.5f);
+            Assert.Greater(Vector3.Distance(cube.transform.position, entrance.position), 1f);
+            Assert.AreEqual("MedicalLab", SceneManager.GetActiveScene().name);
+            ray.EndManualInteraction();
+            yield return null;
+            Assert.AreEqual("VesselMicroWorld", SceneManager.GetActiveScene().name);
+        }
+
+        [UnityTest]
+        public IEnumerator MedicalLab_EmulatorTriggerEntersPortalWithoutCube()
+        {
+            SceneManager.LoadScene("MedicalLab");
+            yield return null;
+            var rig = Object.FindFirstObjectByType<XROrigin>();
+            var hand = rig.CameraFloorOffsetObject.transform.Find("Right Controller");
+            var type = System.Type.GetType("VesselExplorer.Core.EmulatorControllerView, Assembly-CSharp", true);
+            var preview = (Behaviour)rig.gameObject.AddComponent(type);
+            yield return null;
+            hand.gameObject.SetActive(true);
+            var ray = hand.GetComponentInChildren<NearFarInteractor>(true);
+            var cube = GameObject.Find("InteractableCube").GetComponent<XRGrabInteractable>();
+            var entrance = GameObject.Find("ArteryEntrance").GetComponent<XRSimpleInteractable>();
+            var press = ray.uiPressInput;
+            press.inputSourceMode = XRInputButtonReader.InputSourceMode.ManualValue;
+            press.manualPerformed = false;
+            press.manualValue = 0;
+            preview.SendMessage("PollLabInputs");
+            if (ray.IsHovering(cube)) ray.interactionManager.HoverExit(ray, (IXRHoverInteractable)cube);
+            if (!ray.IsHovering(entrance)) ray.interactionManager.HoverEnterUnconditionally(ray, entrance);
+            press.manualPerformed = true;
+            press.manualValue = 1;
+            preview.SendMessage("PollLabInputs");
+            Assert.IsTrue(ray.selectInput.ReadWasPerformedThisFrame());
+            Assert.IsTrue(ray.selectInput.ReadIsPerformed());
+            Assert.IsFalse(cube.isSelected);
+            ray.StartManualInteraction((IXRSelectInteractable)entrance);
+            yield return null;
+            Assert.AreEqual("VesselMicroWorld", SceneManager.GetActiveScene().name);
         }
 
         [UnityTest]

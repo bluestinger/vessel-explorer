@@ -185,7 +185,7 @@ namespace VesselExplorer.Core
                 Label(name+"Hint",action,62,y,414,Ink,TextAlignmentOptions.Left);
             }
             Row("Trigger","扳机","点击按钮，按住拖动滑杆",49);
-            Row("Grip","握把","选中入口、抓取物体或传送",-1);
+            Row("Grip","握把","选红圈进入，或拖方块到红圈",-1);
             Row("Handle","面板","拖动顶部小球，松手固定",-51);
             Position((RectTransform)panel.Find("VolumeLabel"),-240,-112,68,44);
             Position((RectTransform)panel.Find("VolumeSlider"),-76,-112,220,44);

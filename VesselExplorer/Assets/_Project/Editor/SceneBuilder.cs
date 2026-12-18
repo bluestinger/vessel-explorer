@@ -122,8 +122,11 @@ namespace VesselExplorer.EditorTools
             cube.transform.localScale = new Vector3(0.25f, 0.25f, 0.25f);
             cube.GetComponent<Renderer>().sharedMaterial = LoadMat("InteractableCube");
             var body = cube.AddComponent<Rigidbody>();
-            body.useGravity = true;
-            cube.AddComponent<XRGrabInteractable>();
+            body.useGravity = false;
+            body.isKinematic = true;
+            var grab = cube.AddComponent<XRGrabInteractable>();
+            grab.throwOnDetach = false;
+            grab.forceGravityOnDetach = false;
 
             PrefabUtility.SaveAsPrefabAsset(cube, path);
             UnityEngine.Object.DestroyImmediate(cube);
@@ -400,14 +403,8 @@ namespace VesselExplorer.EditorTools
             if (cubePrefab == null)
                 throw new FileNotFoundException("InteractableCube prefab missing — build prefab first.");
             var cube = (GameObject)PrefabUtility.InstantiatePrefab(cubePrefab);
-            // Leave the controls unobstructed. Physics starts on the first deliberate release.
+            // Keep the practice cube clear of the controls. ScenePortal returns misses here.
             cube.transform.position = new Vector3(0.56f, 1.2f, 1.5f);
-            var cubeBody = cube.GetComponent<Rigidbody>();
-            var cubeGrab = cube.GetComponent<XRGrabInteractable>();
-            cubeBody.useGravity = false;
-            cubeGrab.forceGravityOnDetach = true;
-            PrefabUtility.RecordPrefabInstancePropertyModifications(cubeBody);
-            PrefabUtility.RecordPrefabInstancePropertyModifications(cubeGrab);
 
             // XR Interaction Simulator (sensitivity preset inside the helper).
             InstantiateInteractionSimulator();

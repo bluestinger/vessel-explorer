@@ -203,14 +203,6 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 5286890603923508691, guid: 1f97bc70a9edf4fffad3dd75563cc13e, type: 3}
-      propertyPath: m_UseGravity
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 6657434481750766319, guid: 1f97bc70a9edf4fffad3dd75563cc13e, type: 3}
-      propertyPath: m_ForceGravityOnDetach
-      value: 1
-      objectReference: {fileID: 0}
     - target: {fileID: 8683990693457787004, guid: 1f97bc70a9edf4fffad3dd75563cc13e, type: 3}
       propertyPath: m_Name
       value: InteractableCube

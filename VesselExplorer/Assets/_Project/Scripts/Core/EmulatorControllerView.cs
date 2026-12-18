@@ -58,7 +58,7 @@ namespace VesselExplorer.Core
         Camera _camera;
         Transform _space;
         Grip _left, _right;
-        CubeInput _leftInput, _rightInput;
+        LabInput _leftInput, _rightInput;
         float _reportAt;
 
         sealed class Grip
@@ -135,10 +135,14 @@ namespace VesselExplorer.Core
                 cube.throwOnDetach = false;
                 cube.firstHoverEntered.AddListener(_ => Debug.Log("[LabCube] aimed"));
                 cube.lastHoverExited.AddListener(_ => Debug.Log("[LabCube] aim exited"));
-                _leftInput = CubeInput.Install(_left.hand, cube, false);
-                _rightInput = CubeInput.Install(_right.hand, cube, true);
-                var hint = GameObject.Find("TaskPanel")?.transform.Find("GripHint")?.GetComponent<TMPro.TMP_Text>();
-                if (hint != null) hint.text = "选中入口，方块也可用扳机抓取";
+                var portal = GameObject.Find("ArteryEntrance")?.GetComponent<XRSimpleInteractable>();
+                _leftInput = LabInput.Install(_left.hand, cube, portal, false);
+                _rightInput = LabInput.Install(_right.hand, cube, portal, true);
+                var panel = GameObject.Find("TaskPanel")?.transform;
+                var triggerHint = panel?.Find("TriggerHint")?.GetComponent<TMPro.TMP_Text>();
+                var gripHint = panel?.Find("GripHint")?.GetComponent<TMPro.TMP_Text>();
+                if (triggerHint != null) triggerHint.text = "点红圈直接进入，按住拖动滑杆";
+                if (gripHint != null) gripHint.text = "拖方块到红圈，看到提示松手";
             }
             _reportAt = Time.unscaledTime + 2f;
             UpdateGrips();
@@ -163,10 +167,10 @@ namespace VesselExplorer.Core
         void Update()
         {
             UpdateGrips();
-            PollCubeInputs();
+            PollLabInputs();
         }
 
-        void PollCubeInputs()
+        void PollLabInputs()
         {
             _leftInput?.Poll();
             _rightInput?.Poll();
@@ -212,33 +216,37 @@ namespace VesselExplorer.Core
             }
         }
 
-        // Only the practice cube accepts the alternative selection input.
-        sealed class CubeInput : IXRInputButtonReader
+        // Allow a trigger press on the cube or entrance. Preserve native grip input elsewhere.
+        sealed class LabInput : IXRInputButtonReader
         {
             readonly NearFarInteractor _ray;
             readonly XRGrabInteractable _cube;
+            readonly XRSimpleInteractable _portal;
+            XRBaseInteractable _target;
             readonly bool _right;
             readonly XRInputButtonReader _native;
             bool _pressed, _held, _released, _wasDown;
 
-            CubeInput(NearFarInteractor ray, XRGrabInteractable cube, bool right)
+            LabInput(NearFarInteractor ray, XRGrabInteractable cube, XRSimpleInteractable portal, bool right)
             {
                 _ray = ray;
                 _cube = cube;
+                _portal = portal;
                 _right = right;
                 _native = ray.selectInput;
             }
 
-            public static CubeInput Install(Transform hand, XRGrabInteractable cube, bool right)
+            public static LabInput Install(Transform hand, XRGrabInteractable cube, XRSimpleInteractable portal, bool right)
             {
                 var ray = hand?.GetComponentInChildren<NearFarInteractor>(true);
                 if (ray == null || ray.selectInput.bypass != null) return null;
-                return new CubeInput(ray, cube, right);
+                return new LabInput(ray, cube, portal, right);
             }
 
             public void Reset()
             {
                 if (_native.bypass == this) _native.bypass = null;
+                _target = null;
                 _pressed = _held = _released = _wasDown = false;
             }
 
@@ -264,11 +272,18 @@ namespace VesselExplorer.Core
                 bool hover = _ray.IsHovering(_cube);
                 if (down && !_wasDown)
                     Debug.Log($"[LabCube] side={(_right ? "R" : "L")} hover={hover} key={key} grip={grip} trigger={trigger}");
-                // A press that started on a slider must not turn into a grab when
-                // the beam crosses the cube. Once grabbed, keep holding off target.
-                _pressed = down && !_wasDown && hover && !_ray.hasSelection && !_cube.isSelected;
+                // Lock the press to its initial target. Crossing the entrance while
+                // dragging the cube or a slider must never start a second selection.
                 _released = _held && !down;
-                _held = _pressed || (_held && down && _ray.IsSelecting(_cube));
+                if (!down || (_held && (_target == null || !_ray.IsSelecting(_target))))
+                    _target = null;
+                if (down && !_wasDown && !_ray.hasSelection && !_cube.isSelected)
+                {
+                    if (hover) _target = _cube;
+                    else if (_portal != null && _ray.IsHovering(_portal)) _target = _portal;
+                }
+                _held = _target != null;
+                _pressed = _held && !_wasDown;
                 _wasDown = down;
             }
 

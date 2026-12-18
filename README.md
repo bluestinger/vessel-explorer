@@ -12,7 +12,7 @@ PICO Space Program 2026 参赛项目 · Unity 6000.3.30f1 · PICO VR · 中文�
 2. 打开 `Assets/_Project/Scenes/Bootstrap.unity` 并按 Play。按任意键进入 MedicalLab，指向「进入血管世界」入口，按握把键。只检查血管场景时可直接打开 `VesselMicroWorld.unity`。
 3. 在头显中用**扳机**操作面板，用**握把**选择场景中的实体。编辑器使用 XR Interaction Simulator，切至手柄模式后对应 `T` 和 `G`。先点击 Game 视图获取输入焦点。
 
-**已在 PICO 模拟器安装 APK？** 选择右手柄，开启手柄按键模式。瞄准蓝方块，等它变青后按住字母 `O` 或 `U` 试抓。进入血管请瞄准右侧红色圆环并按 `O`。详见[方块抓取与按键排查](VesselExplorer/Documentation/PICO模拟器操作.md)。
+**已在 PICO 模拟器安装 APK？** 选择右手柄，开启手柄按键模式。瞄准右侧红圈，按一次 `U` 或 `O` 直接进入。也可以按住任一键把蓝方块拖向红圈，看到「松手进入」再松开。未命中时方块自动归位。详见[方块抓取与按键排查](VesselExplorer/Documentation/PICO模拟器操作.md)。
 
 ![PICO 模拟器中的 MedicalLab，左侧为指引面板，蓝色方块后方是进入血管的红色入口](VesselExplorer/Documentation/medical-lab.png)
 
