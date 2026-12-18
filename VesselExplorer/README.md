@@ -56,6 +56,8 @@ python3 -B ../tools/verify_vessel.py
 
 ## 3. 构建 Android APK
 
+[PICO 启动器配置](Assets/_Project/Editor/PicoLauncherIcon.cs)在构建和导出时，把同一张红细胞图片写入应用图层及 Android 普通、圆形图标，并从 `Tools/PicoIcon` 复制 PICO 生成的资源列表和 SDF。请保留该目录。如果更换透明轮廓，请重新生成对应的 SDF。旧英文版包名不同，可能与中文版同时出现。
+
 Unity 菜单 **Vessel Explorer → Phase 6 · Build Android APK** 会打包当前场景，输出 [构建脚本](Assets/_Project/Editor/Phase6Runner.cs) 中指定的 `Builds/Android/VesselExplorer.apk`。仅修改脚本、着色器或已保存的场景时，可以直接构建。桌面 Play 不会更新头显中的安装包。
 
 命令行构建前先保存并关闭正在使用该工程的 Unity 编辑器。下例适用于 Unity Hub 的 macOS 默认安装目录。
